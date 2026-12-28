@@ -58,6 +58,8 @@ games/star-catcher/
 
 ## 运行与隔离
 
+多人游戏按 [联机服务接入说明](multiplayer.md) 增加游戏内的 `server/index.ts` 和 `shared/`。单机游戏沿用原结构。
+
 - 大厅用同源 iframe 打开游戏，关闭时卸载页面。只接入受信任的本地游戏代码。同源页面共享浏览器存储。
 - 从游戏目录引用资源，例如在 `src/main.ts` 中使用 `new URL('../assets/images/star.webp', import.meta.url).href`。构建时 Vite 会处理引用的资源。没有启用自动复制的 public 目录。
 - 逻辑和渲染尽量分开。避免游戏之间互相导入。使用 `@shared/` 引用公共功能。公共模块不依赖具体游戏和大厅。

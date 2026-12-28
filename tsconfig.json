@@ -16,6 +16,7 @@
     "portal/**/*.vue",
     "games/**/*.ts",
     "games/**/*.vue",
-    "shared/**/*.ts"
+    "shared/**/*.ts",
+    "server/**/*.ts"
   ]
 }

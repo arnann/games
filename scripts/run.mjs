@@ -52,6 +52,8 @@ async function run() {
         },
       })
     const server = await createServer(options)
+    const { attachGames } = await import('../server/index.ts')
+    await attachGames(server.httpServer, game ? [game] : catalog())
     await server.listen()
     server.printUrls()
     return
