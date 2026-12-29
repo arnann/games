@@ -31,6 +31,8 @@ pnpm lan
 
 ## 命令与生命周期
 
+需要向不同玩家发送不同内容时，可以像[你画我猜](../games/draw-guess/server/index.ts)一样实现可选的 `viewFor(id, previous)`。服务端只向该座位发送返回的 `state`，并为它记录 `revision`。新局、首次连接和重连时 `previous` 为空，必须发送完整快照。不要把答案、未公开的备选词或其他座位的私有信息放在公共状态里。
+
 - 房间从 waiting 进入 playing，结束时进入 finished。仅 waiting 允许新玩家加入。每个连接最多加入一个房间。
 - 玩家使用 ready 设置准备状态。房主通过 settings 选择玩法，其他玩家在线且已准备后用 start 开局。对局时 input 只传客户端意图，pause 由房主统一控制。结束后房主发送 reset 回到准备室，所有人重新准备。
 - 每个标签页通过 sessionStorage 保留自己的席位凭据。分享链接只携带房间号。掉线保留席位 30 秒，离线房主立即转交权限。超时或主动退出会移除席位，空房自动销毁。

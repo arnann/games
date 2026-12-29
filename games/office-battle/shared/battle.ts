@@ -74,6 +74,7 @@ export type Chair = Vector &
   Pick<Player, 'id' | 'name' | 'avatar'> & {
     vx: number
     vz: number
+    fired: boolean
     out: number
     power: number
     impact: number
@@ -91,7 +92,7 @@ export type Battle = {
 }
 export const radius = 0.76
 export const aimTime = 5000
-const moveTime = 2450
+export const moveTime = 2450
 const stepSize = 1000 / 60
 
 export function botShot(chair: Chair, state: Battle): Shot {
@@ -110,7 +111,7 @@ export function botShot(chair: Chair, state: Battle): Shot {
 
 export class OfficeMatch implements Match<Battle> {
   state: Battle
-  private shots = new Map<string, Shot>()
+  private slideLeft = 0
   private lag = 0
   constructor(players: Player[], map: number) {
     this.state = {
@@ -131,6 +132,7 @@ export class OfficeMatch implements Match<Battle> {
           z: 5.65 * Math.cos(angle),
           vx: 0,
           vz: 0,
+          fired: false,
           out: 0,
           power: -1,
           impact: 0,
@@ -164,16 +166,26 @@ export class OfficeMatch implements Match<Battle> {
   input(id: string, data: unknown) {
     const shot = data as Shot
     const s = this.state
+    const chair = s.chairs.find((c) => c.id === id)
     if (
       s.turn !== 'aim' ||
+      !chair ||
+      chair.out ||
+      chair.fired ||
       shot?.round !== s.round ||
       !Number.isFinite(shot.x) ||
-      !Number.isFinite(shot.z) ||
-      !this.alive().some((c) => c.id === id)
+      !Number.isFinite(shot.z)
     )
       return
-    const norm = Math.max(1, Math.hypot(shot.x, shot.z))
-    this.shots.set(id, { x: shot.x / norm, z: shot.z / norm, round: s.round })
+    const strength = Math.hypot(shot.x, shot.z)
+    if (!Number.isFinite(strength) || strength < 0.01) return
+    const speed = 18 * (chair.power === 0 ? 2 : chair.power === 5 ? 1.48 : 1)
+    chair.vx = (shot.x / Math.max(1, strength)) * speed
+    chair.vz = (shot.z / Math.max(1, strength)) * speed
+    chair.fired = true
+    if ([0, 5].includes(chair.power)) chair.power = -1
+    this.slideLeft = moveTime
+    if (this.alive().every((c) => c.fired)) this.finishAiming()
   }
   remove(id: string) {
     const chair = this.alive().find((c) => c.id === id)
@@ -191,18 +203,9 @@ export class OfficeMatch implements Match<Battle> {
     this.state.left = 0
     return true
   }
-  launch() {
-    if (this.state.turn !== 'aim') return
-    for (const c of this.alive()) {
-      const v = this.shots.get(c.id)
-      const speed = 18 * (c.power === 0 ? 2 : c.power === 5 ? 1.48 : 1)
-      c.vx = (v?.x ?? 0) * speed
-      c.vz = (v?.z ?? 0) * speed
-      if ([0, 5].includes(c.power)) c.power = -1
-    }
-    this.shots.clear()
+  private finishAiming() {
     this.state.turn = 'move'
-    this.state.left = moveTime
+    this.state.left = this.slideLeft
   }
   step(ms: number) {
     this.lag += ms
@@ -210,11 +213,16 @@ export class OfficeMatch implements Match<Battle> {
     while (this.lag >= stepSize && !this.finished()) {
       this.lag -= stepSize
       s.left -= stepSize
-      if (s.turn === 'aim') {
-        if (s.left <= 0) this.launch()
-        continue
+      // 先松手的人已在滑行，尚未发射的人仍可瞄准，也会被撞走。
+      if (this.slideLeft > 0) {
+        this.slideLeft = Math.max(0, this.slideLeft - stepSize)
+        this.physics()
+        if (s.turn === 'aim') {
+          const alive = this.alive()
+          if (alive.length <= 1 || alive.every((c) => c.fired)) this.finishAiming()
+        }
       }
-      this.physics()
+      if (s.turn === 'aim' && s.left <= 0) this.finishAiming()
       if (s.left > 0) continue
       if (this.checkEnd()) break
       // The final overtime contraction forces a result even when everyone stays still.
@@ -222,11 +230,13 @@ export class OfficeMatch implements Match<Battle> {
       for (const c of this.alive()) {
         if (Math.max(Math.abs(c.x), Math.abs(c.z)) >= s.half) c.out = s.round
         c.vx = c.vz = 0
+        c.fired = false
       }
       if (this.checkEnd()) break
       s.round++
       s.turn = 'aim'
       s.left = aimTime
+      this.slideLeft = 0
       this.placeItems()
     }
   }

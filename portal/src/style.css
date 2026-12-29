@@ -17,6 +17,7 @@ select {
     sans-serif;
 }
 .page {
+  color-scheme: light;
   --bg: #f6f7fe;
   --surface: white;
   --ink: #222342;
@@ -24,10 +25,12 @@ select {
   --line: #dfe2f1;
   --accent: #6443df;
   --tint: #eae6ff;
-  background: var(--bg);
+  background:
+    radial-gradient(circle at 1px 1px, var(--line) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--bg);
   color: var(--ink);
   min-height: 100dvh;
-  padding: 0 clamp(16px, 5vw, 80px) 48px;
+  padding: 0 clamp(16px, 3.6vw, 76px) 48px;
 }
 .dark {
   color-scheme: dark;
@@ -41,7 +44,7 @@ select {
 }
 header,
 main {
-  max-width: 1160px;
+  max-width: 1680px;
   margin: auto;
 }
 header,
@@ -61,7 +64,7 @@ header,
   justify-content: space-between;
 }
 header {
-  height: 84px;
+  height: clamp(68px, 8.5vh, 88px);
 }
 h1 {
   font-size: 22px;
@@ -122,13 +125,15 @@ img {
 }
 .banner {
   width: 100%;
+  max-height: max(230px, 34vh);
+  object-fit: cover;
   image-rendering: pixelated;
   border-radius: 20px;
   box-shadow: 0 4px 0 #25274a;
   border: 3px solid #25274a;
 }
 .toolbar {
-  margin: 36px 0 24px;
+  margin: 30px 0 22px;
   gap: 20px;
   flex-wrap: wrap;
 }
@@ -194,8 +199,18 @@ code {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 1.6vw, 28px);
+}
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }
 article {
   position: relative;
@@ -203,12 +218,23 @@ article {
   background: var(--surface);
   border: 1px solid var(--line);
   overflow: hidden;
+  box-shadow: 0 4px 0 var(--line);
+  transition:
+    transform 0.18s,
+    box-shadow 0.18s;
 }
 article:hover {
   border-color: var(--accent);
+  box-shadow: 0 5px 0 var(--accent);
+  transform: translateY(-3px);
 }
 .card {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  height: 100%;
   width: 100%;
   text-align: left;
   padding-bottom: 18px;
@@ -233,9 +259,21 @@ article:hover {
 .card small {
   font-weight: 400;
 }
+.card span {
+  flex: 1;
+}
 .card small {
-  color: var(--accent);
+  color: var(--muted);
+  font-size: 13px;
   margin-top: 14px;
+}
+.card small b {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: var(--tint);
 }
 .favorite {
   position: absolute;
@@ -250,8 +288,8 @@ article:hover {
   stroke: #f65279;
 }
 dialog {
-  width: min(1200px, 96vw);
-  height: 92dvh;
+  width: min(1820px, 96vw);
+  height: 95dvh;
   max-height: none;
   max-width: none;
   padding: 0;
@@ -259,15 +297,28 @@ dialog {
   color: var(--ink);
   border: none;
   border-radius: 16px;
+  box-shadow: 0 16px 70px #17163542;
+  overflow: hidden;
 }
 dialog::backdrop {
+  background: #dae1f3bf;
+  backdrop-filter: blur(7px);
+}
+.dark dialog::backdrop {
   background: #0e0a29ce;
+}
+.switch {
+  margin-left: auto;
+  margin-right: 20px;
+  color: var(--accent);
 }
 .bar {
   height: 54px;
   padding: 0 18px;
 }
 iframe {
+  color-scheme: inherit;
+  background: var(--bg);
   border: 0;
   width: 100%;
   height: calc(100% - 54px);

@@ -1,0 +1,16 @@
+{
+  "id": "snack-snake",
+  "name": "零食贪吃蛇",
+  "description": "抢零食、围堵对手，冲刺争夺金甜甜圈！2–8 人限时积分赛，也能单人练习。",
+  "version": "1.0.0",
+  "category": "arcade",
+  "tags": ["贪吃蛇", "局域网", "联机", "竞速", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 8,
+  "status": "released",
+  "createdAt": "2026-12-29"
+}

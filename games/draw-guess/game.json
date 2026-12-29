@@ -1,0 +1,16 @@
+{
+  "id": "draw-guess",
+  "name": "你画我猜",
+  "description": "轮流当画手，看涂鸦抢答。三选一出题，猜得越快，得分越高！",
+  "version": "1.1.0",
+  "category": "casual",
+  "tags": ["绘画", "猜词", "聚会", "局域网", "联机"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "any",
+  "players": 8,
+  "status": "released",
+  "createdAt": "2026-12-29"
+}

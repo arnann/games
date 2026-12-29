@@ -499,6 +499,20 @@ footer strong {
 .stage.aiming {
   cursor: crosshair;
 }
+.drag-power {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -140%);
+  left: 50%;
+  pointer-events: none;
+  color: var(--yellow);
+  background: var(--ink);
+  border: 2px solid var(--yellow);
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 900;
+  padding: 3px 9px;
+}
 .stage canvas {
   position: absolute;
   inset: 0;
@@ -553,6 +567,51 @@ footer span {
 }
 .results p {
   margin-top: 12px;
+}
+:root[data-theme='light'] .play {
+  color: var(--ink);
+  background: #fffdf1;
+}
+:root[data-theme='light'] footer span {
+  color: #324c62;
+}
+:root[data-theme='light'] :is(.round span, footer strong) {
+  color: #935500;
+}
+:root[data-theme='light'] .meter > i,
+:root[data-theme='light'] .clock {
+  background: #d6e1e5;
+}
+:root[data-theme='light'] .overlay {
+  background: #d4e8f2aa;
+}
+:root[data-theme='dark'] .lobby {
+  background: #1a354a;
+}
+:root[data-theme='dark'] .poster {
+  filter: brightness(0.58) saturate(0.82);
+}
+:root[data-theme='dark'] :is(.panel, .help, .manual) {
+  background: #243c54;
+  color: #fffdf6;
+  border-color: #112538;
+}
+:root[data-theme='dark'] :is(.sub, .minor, .nickname button) {
+  color: #bfd8ed;
+}
+:root[data-theme='dark'] :is(.yellow, .tip) {
+  color: var(--ink);
+}
+:root[data-theme='dark'] :is(.nickname, .invite, .code, select) {
+  color: #fff;
+  background: #162b41;
+  border-color: #66859b;
+}
+:root[data-theme='dark'] :is(em, .manual dt, .invite button) {
+  color: #81e0ec;
+}
+:root[data-theme='dark'] .stage canvas:first-child {
+  filter: brightness(0.83);
 }
 @media (min-aspect-ratio: 8/5) {
   .poster {

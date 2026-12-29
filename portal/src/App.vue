@@ -11,10 +11,21 @@ type Game = {
   entry: string
   cover: string
   status: string
+  players: number
 }
 const prefs = gameStorage('_portal')
 const dark = ref(prefs.read('dark', false))
-watch(dark, (value) => prefs.write('dark', value))
+const frame = ref<HTMLIFrameElement>()
+function syncTheme() {
+  frame.value?.contentWindow?.postMessage(
+    { type: 'games:theme', dark: dark.value },
+    location.origin,
+  )
+}
+watch(dark, (value) => {
+  prefs.write('dark', value)
+  syncTheme()
+})
 const favorites = ref(prefs.read<string[]>('favorites', []))
 const recent = ref(prefs.read<string[]>('recent', []))
 const games = ref<Game[]>([])
@@ -153,8 +164,10 @@ void loadGames()
             <strong>{{ game.name }}</strong>
             <span>{{ game.description }}</span>
             <small
-              >{{ categoryNames[game.category] ?? game.category
-              }}<template v-if="dev && game.status !== 'released'">
+              ><b>{{ categoryNames[game.category] ?? game.category }}</b>
+              {{ game.players === 1 ? '单人' : '最多 ' + game.players + ' 人' }}
+              <template v-if="game.tags.includes('局域网')"> · 局域网</template>
+              <template v-if="dev && game.status !== 'released'">
                 · {{ game.status }}</template
               ></small
             >
@@ -195,9 +208,15 @@ void loadGames()
     <dialog ref="player" aria-label="游戏窗口" @close="active = undefined">
       <template v-if="active">
         <div class="bar">
-          <strong>{{ active.name }}</strong><button @click="player?.close()">返回大厅 ×</button>
+          <strong>{{ active.name }}</strong>
+          <button class="switch" @mousedown.prevent @click="dark = !dark">
+            {{ dark ? '浅色模式' : '深色模式' }}
+          </button>
+          <button @click="player?.close()">返回大厅 ×</button>
         </div>
         <iframe
+          ref="frame"
+          @load="syncTheme"
           :title="active.name"
           :src="`./games/${active.id}/${active.entry}`"
           allowfullscreen

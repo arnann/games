@@ -17,6 +17,8 @@ export type Request = { type: Command; data?: unknown }
 export type Reply = { error?: string; ticket?: Ticket }
 export interface Match<State = unknown> {
   state: State
+  /** 按座位发送独立视图。首次连接或重连时 previous 为空，须返回完整快照。 */
+  viewFor?(id: string, previous?: number): { state: State; revision: number }
   input(id: string, data: unknown): void
   remove(id: string): void
   step(ms: number): void

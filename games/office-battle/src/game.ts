@@ -20,6 +20,16 @@ export function keyboardAim(aim: Vector, code: string) {
   if (step) return { x: aim.x + step[0] * 0.2, z: aim.z + step[1] * 0.2 }
 }
 
+export function dragAim(dx: number, dy: number, width: number, tilt: number): Vector {
+  const distance = Math.hypot(dx, dy)
+  if (distance < 5) return { x: 0, z: 0 }
+  // 用屏幕距离决定力度，俯视角只修正方向。
+  const power = Math.min(1, distance / Math.min(160, width * 0.28))
+  const z = dy / tilt
+  const scale = power / Math.hypot(dx, z)
+  return { x: dx * scale, z: z * scale }
+}
+
 export function practice(profile: Profile, map: number) {
   const players = [profile.name, '奶糖', '小卷', '虾饺', '豆花'].map((name, i) => ({
     name,
@@ -29,31 +39,26 @@ export function practice(profile: Profile, map: number) {
     ready: true,
   }))
   const match = new OfficeMatch(players, map)
-  let waiting = true
-  function aimBots() {
+  function fireBots() {
     const state = match.state
     for (const c of state.chairs.slice(1)) {
       if (!c.out) match.input(c.id, botShot(c, state))
     }
   }
-  aimBots()
   return {
     match,
     get waiting() {
-      return waiting
+      return match.state.turn === 'aim' && !match.state.chairs[0].out
     },
-    input(shot: Shot) {
-      if (shot.round === match.state.round && Math.hypot(shot.x, shot.z) > 0) waiting = false
+    fire(shot: Shot) {
+      if (!this.waiting) return
       match.input('0', shot)
-    },
-    fire() {
-      if (!waiting) match.launch()
+      if (match.state.chairs[0].fired) fireBots()
     },
     tick(ms: number) {
-      if (waiting) return
-      const round = match.state.round
+      if (this.waiting) return
       match.step(ms)
-      if (round !== match.state.round) aimBots()
+      if (match.state.turn === 'aim' && match.state.chairs[0].out) fireBots()
     },
   }
 }

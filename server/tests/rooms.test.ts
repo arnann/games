@@ -4,16 +4,19 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { io, type Socket } from 'socket.io-client'
 import { attachRooms } from '../rooms'
-import type { Entrance, Room, Request, Reply } from '../../shared/multiplayer/protocol'
+import type { GameRules, Entrance, Room, Request, Reply } from '../../shared/multiplayer/protocol'
 import rules from '../../games/office-battle/server/index'
+import drawRules from '../../games/draw-guess/server/index'
+import type { Round } from '../../games/draw-guess/shared/types'
 import type { Battle } from '../../games/office-battle/shared/battle'
 
 const gameId = 'office-battle'
-async function service(t: TestContext, grace = 30000) {
+async function service<State = Battle>(t: TestContext, grace = 30000) {
   const app = createServer()
   const server = attachRooms(
     app,
-    new Map([
+    new Map<string, GameRules>([
+      ['draw-guess', drawRules],
       [gameId, rules],
       ['second', rules],
     ]),
@@ -31,13 +34,13 @@ async function service(t: TestContext, grace = 30000) {
   return async (name: string, code?: string, resume?: string, game = gameId) => {
     const socket = io('http://127.0.0.1:' + address.port, { forceNew: true, reconnection: false })
     clients.push(socket)
-    let latest: Room<Battle>
+    let latest: Room<State>
     socket.on('room', (r) => (latest = r))
-    function waitFor(predicate: (r: Room<Battle>) => boolean) {
+    function waitFor(predicate: (r: Room<State>) => boolean) {
       if (latest && predicate(latest)) return Promise.resolve(latest)
-      return new Promise<Room<Battle>>((resolve, reject) => {
+      return new Promise<Room<State>>((resolve, reject) => {
         const timer = setTimeout(() => reject(Error('房间状态等待超时')), 12000)
-        function check(room: Room<Battle>) {
+        function check(room: Room<State>) {
           if (predicate(room)) {
             clearTimeout(timer)
             socket.off('room', check)
@@ -126,4 +129,43 @@ test('满员 12 人可开局，其他房间独立', async (t) => {
   const separate = await other.waitFor((r) => r.phase === 'waiting')
   assert.notEqual(separate.code, code)
   assert.equal(separate.players.length, 1)
+})
+
+test('三端联机时只给画手发题，猜中不泄题，重连补全笔迹', async (t) => {
+  const enter = await service<Round>(t)
+  const join = (name: string, code?: string, token?: string) =>
+    enter(name, code, token, 'draw-guess')
+  const a = await join('甲')
+  const code = a.ticket!.code
+  const b = await join('乙', code)
+  const c = await join('丙', code)
+  await b.send('ready', true)
+  await c.send('ready', true)
+  await a.send('start')
+  const choices = (await a.waitFor((r) => r.state?.phase === 'choose')).state!.options!
+  assert.equal(choices.length, 3)
+  const waiting = await c.waitFor((r) => r.state?.phase === 'choose')
+  assert.equal(waiting.state?.options, undefined)
+  await a.send('input', { kind: 'choose', turn: 1, index: 0 })
+  const ink = { start: true, color: 0, size: 1, points: [9, 10, 33, 40] }
+  await a.send('input', { kind: 'ink', turn: 1, ink })
+  await b.send('input', { kind: 'guess', turn: 1, text: choices[0] })
+  const result = await c.waitFor((r) => !!r.state?.players[1].solved)
+  assert.equal(result.state?.answer, '')
+  assert.equal(result.state?.phase, 'draw')
+  assert.equal(result.state?.options, undefined)
+  assert.ok(!JSON.stringify(result.state?.messages).includes(choices[0]))
+  c.socket.disconnect()
+  await a.waitFor((r) => !r.players[2].online)
+  // 暂停时没有定时广播，重连的第一帧必须自带完整笔迹。
+  await a.send('pause', true)
+  const again = await join('丙', code, c.ticket!.token)
+  const restored = await again.waitFor((r) => r.paused)
+  assert.equal(restored.state?.answer, '')
+  assert.deepEqual(restored.state?.patch, { reset: true, lines: [ink] })
+  await a.send('pause', false)
+  await again.send('input', { kind: 'guess', turn: 1, text: choices[0] })
+  const revealed = await b.waitFor((r) => r.state?.phase === 'reveal')
+  assert.equal(revealed.state?.answer, choices[0])
+  assert.equal(revealed.state?.players[0].score, 10)
 })

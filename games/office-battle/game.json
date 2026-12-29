@@ -2,7 +2,7 @@
   "id": "office-battle",
   "name": "工位保卫战",
   "description": "瞄准，滑行，把同事撞出工位！支持局域网对战和单人陪练。",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "category": "arcade",
   "tags": ["联机", "局域网", "办公室", "多人", "弹射"],
   "engine": "three",

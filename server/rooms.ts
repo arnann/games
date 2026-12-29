@@ -10,7 +10,7 @@ import type {
   Room,
 } from '../shared/multiplayer/protocol'
 
-type Seat = { token: string; socket?: Socket; expires: number }
+type Seat = { token: string; socket?: Socket; expires: number; revision?: number }
 type Table = {
   view: Room<unknown>
   rules: GameRules
@@ -40,7 +40,16 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
       room.phase = 'finished'
       room.paused = false
     }
-    io.to(room.code).emit('room', room)
+    if (!table.match?.viewFor) {
+      io.to(room.code).emit('room', room)
+      return
+    }
+    for (const [id, seat] of table.seats) {
+      if (!seat.socket) continue
+      const { state, revision } = table.match.viewFor(id, seat.revision)
+      seat.socket.emit('room', { ...room, state })
+      seat.revision = revision
+    }
   }
   function appoint(table: Table) {
     const room = table.view
@@ -110,6 +119,7 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         ;[id, seat] = found
         const old = seat.socket
         seat.socket = socket
+        seat.revision = undefined
         old?.disconnect(true)
         room.players.find((p) => p.id === id)!.online = true
       } else {
@@ -161,6 +171,7 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         if (!room.players.every((p) => p.online && (p.ready || p.id === id)))
           return reject('还有玩家未准备或离线')
         table.match = table.rules.create(room.players, room.settings)
+        for (const seat of table.seats.values()) seat.revision = undefined
         room.state = table.match.state
         room.phase = 'playing'
       } else if (type === 'pause' && room.phase === 'playing') room.paused = Boolean(data)

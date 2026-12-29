@@ -8,6 +8,10 @@ body {
   font-family: system-ui, sans-serif;
   text-align: center;
 }
+:root[data-theme='light'] body {
+  background: #f6f7fe;
+  color: #222342;
+}
 button {
   font: inherit;
   cursor: pointer;
@@ -39,6 +43,7 @@ button {
   box-shadow: inset 0 -12px #268d98;
 }
 #restart {
+  color: #fff;
   padding: 0.6em 1.4em;
   background: #5146ab;
   border-radius: 12px;

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { maps, powers, colors, type Battle, type Vector } from '../shared/battle'
+import { dragAim } from './game'
 
 export function arena(root: HTMLElement, map: number) {
   const scene = new T.Scene(),
@@ -200,18 +201,12 @@ export function arena(root: HTMLElement, map: number) {
     point.set(x, y, z).project(camera)
     return [((point.x + 1) * width) / 2, ((1 - point.y) * height) / 2]
   }
-  function pointerAim(me: Vector, dx: number, dy: number, click: boolean) {
+  function clickAim(me: Vector, x: number, y: number) {
     const scale = height / (camera.top - camera.bottom)
     if (!scale) return
-    if (click) {
-      const [x, y] = project(me.x, me.z, 1.1)
-      dx -= x
-      dy -= y
-      if (Math.hypot(dx, dy) < 6) return { x: 0, z: 0 }
-    }
-    // 满力滑行约 9 格。单击按场地距离换算，拖动使用固定的短行程。
-    const distance = click ? 9 * scale : Math.min(145, width * 0.28)
-    return { x: dx / distance, z: dy / (tilt * distance) }
+    const [cx, cy] = project(me.x, me.z, 1.1)
+    const distance = 9 * scale
+    return { x: (x - cx) / distance, z: (y - cy) / (tilt * distance) }
   }
   function tag(text: string, x: number, y: number, bg: string, size: number, fg = 'white') {
     ctx.font = 'bold ' + size + 'px system-ui'
@@ -334,7 +329,7 @@ export function arena(root: HTMLElement, map: number) {
     }
     while (particles.length && particles[0].life <= 0) particles.shift()
     const me = s.chairs.find((c) => c.id === id)
-    if (s.turn === 'aim' && me && !me.out && Math.hypot(aim.x, aim.z) > 0.01) {
+    if (s.turn === 'aim' && me && !me.out && !me.fired && Math.hypot(aim.x, aim.z) >= 0.01) {
       const [x, y] = project(me.x, me.z, 1.1)
       const length = Math.max(28, Math.hypot(aim.x, aim.z * 0.823) * Math.min(5.4 * scale, 170))
       ctx.save()
@@ -365,5 +360,10 @@ export function arena(root: HTMLElement, map: number) {
     renderer.domElement.remove()
     labels.remove()
   }
-  return { draw, dispose, pointerAim }
+  return {
+    draw,
+    dispose,
+    clickAim,
+    dragAim: (dx: number, dy: number) => dragAim(dx, dy, width, tilt),
+  }
 }

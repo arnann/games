@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 710 430" fill="none" stroke="#232145" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+ <path id="rainbow" d="M50 309C-4 139 131 79 153 149C179 226 54 266 84 165C112 70 230 76 291 205S499 427 655 304"/>
+ <path id="spark" d="M0 -25Q2 -3 20 0Q2 3 0 25Q-2 3 -20 0Q-2 -3 0 -25Z"/>
+</defs>
+<ellipse cx="350" cy="391" rx="231" ry="25" fill="#302769" opacity=".2" stroke="none"/>
+<use href="#rainbow" stroke="#232145" stroke-width="47"/>
+<use href="#rainbow" stroke="#ff6b8a" stroke-width="37"/>
+<use href="#rainbow" stroke="#ffdb52" stroke-width="24" transform="translate(0 6)"/>
+<use href="#rainbow" stroke="#5be6dc" stroke-width="11" transform="translate(0 11)"/>
+<g stroke-width="5">
+<use href="#spark" fill="#ffda38" transform="translate(72 66) scale(1.3)"/>
+<use href="#spark" fill="#fff" transform="translate(202 25) scale(.7)"/>
+<use href="#spark" fill="#fff" transform="translate(168 248) scale(.75)"/>
+<use href="#spark" fill="#ffe465" transform="translate(661 213) rotate(14)"/>
+<circle cx="610" cy="251" r="9" fill="#f78ca9"/>
+<circle cx="24" cy="164" r="7" fill="#fff"/>
+<path d="M542 66Q523 9 564 24Q594 37 559 73Z" fill="#ff7a99"/>
+<path d="M519 63Q474 46 495 27Q510 14 519 63Z" fill="#59e6da"/>
+</g>
+<path d="M290 346Q169 425 129 351C102 300 172 286 157 328Q159 362 251 296" fill="#fffbed" stroke-width="42"/>
+<path d="M290 346Q169 425 129 351C102 300 172 286 157 328Q159 362 251 296" stroke="#fffbed" stroke-width="28"/>
+<path d="M274 245C191 305 208 398 291 390L437 388Q527 342 414 244Z" fill="#fff8e2"/>
+<path d="M276 249L421 244L457 353Q360 382 244 346Z" fill="#48cfc8"/>
+<path d="M270 281Q360 335 438 279M259 313Q348 360 443 309" stroke="#e9fff3" stroke-width="13"/>
+<path d="M242 368C225 324 306 324 319 365C332 403 256 401 242 368ZM380 367C393 315 473 347 455 381C443 405 375 399 380 367Z" fill="#fff8e2"/>
+<path d="M281 384L275 374M265 381L260 370M414 388L418 376M430 388L435 376" stroke-width="4"/>
+<g transform="rotate(-9 356 165)">
+<path d="M218 147L217 63Q217 33 244 47L312 78L406 78L469 48Q494 33 494 65L488 142C550 210 465 270 362 270C230 270 166 214 218 147Z" fill="#fff8e2"/>
+<path d="M240 111L238 69L275 88ZM446 90L473 70L471 113Z" fill="#ff94a8" stroke-width="4"/>
+<path d="M270 75C248 16 358 3 417 42Q474 86 381 94Q309 101 270 75Z" fill="#fb5775"/>
+<path d="M337 31Q333 13 354 8" stroke-width="13"/>
+<path d="M291 56Q310 40 327 43" stroke="#ffbcc9" stroke-width="8"/>
+<path d="M281 85Q361 113 435 76" stroke-width="13"/>
+<g fill="#242145" stroke="none">
+ <ellipse cx="315" cy="162" rx="13" ry="21"/><ellipse cx="415" cy="160" rx="13" ry="21"/>
+ <circle cx="319" cy="154" r="5" fill="#fff"/><circle cx="419" cy="152" r="5" fill="#fff"/>
+ <ellipse cx="273" cy="193" rx="24" ry="12" fill="#ffa09d"/><ellipse cx="453" cy="192" rx="24" ry="12" fill="#ffa09d"/>
+</g>
+<path d="M340 192Q365 202 394 189Q369 244 340 192" fill="#ff6a88"/>
+<path d="M333 183Q345 199 365 180Q385 198 402 180M358 174L365 180L374 173Z"/>
+<path d="M254 175L190 162M251 192L184 202M473 174L520 158M478 197L524 203" stroke-width="5"/>
+</g>
+<g transform="translate(380 280) rotate(-31)">
+ <path d="M-258 0L-172 -36H295Q322 -36 322 -12V12Q322 36 295 36H-172Z" fill="#ffda42"/>
+ <path d="M-171 16H251V31H-171Z" fill="#ff9329" stroke="none"/>
+ <path d="M-134 -17H193" stroke="#fff49c" stroke-width="10"/>
+ <path d="M-258 0L-172 -36L-156 -13L-171 0L-156 13L-172 36Z" fill="#ffe3b0"/>
+ <path d="M-258 0L-222 -15L-211 0L-221 15Z" fill="#292448"/>
+ <path d="M250 -36H295Q322 -36 322 -12V12Q322 36 295 36H250Z" fill="#ff86a0"/>
+ <path d="M223 -40H262V40H223Z" fill="#94e9e1"/>
+ <path d="M241 -25V25" stroke-width="5"/>
+</g>
+<path d="M242 300C224 310 241 358 282 354Q317 350 294 314Q265 275 242 300Z" fill="#fff8e2"/>
+<path d="M446 281C477 322 523 259 494 233C478 217 418 253 446 281Z" fill="#fff8e2"/>
+<path d="M274 307L268 296M289 323L285 311M456 257L448 249M470 244L464 236" stroke-width="4"/>
+<path d="M102 360L80 385M117 385L109 403M98 338L68 347" stroke="#ffde52" stroke-width="10"/>
+</svg>

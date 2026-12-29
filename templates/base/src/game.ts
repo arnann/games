@@ -1,4 +1,5 @@
 import { gameStorage } from '@shared/storage'
+import '@shared/theme'
 import './style.css'
 
 export function start(

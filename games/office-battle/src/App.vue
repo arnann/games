@@ -3,7 +3,7 @@ import { ref, shallowRef, computed, onUnmounted, watch, nextTick } from 'vue'
 import { roomClient } from '@shared/multiplayer/client'
 import { gameStorage } from '@shared/storage'
 import type { Room } from '@shared/multiplayer/protocol'
-import { maps, pets, powers, effects, type Battle, aimTime } from '../shared/battle'
+import { maps, pets, powers, effects, type Battle, aimTime, moveTime } from '../shared/battle'
 import { keyboardAim, practice } from './game'
 import type { arena } from './arena'
 import meta from '../game.json'
@@ -28,6 +28,14 @@ const room = shallowRef<Room<Battle>>()
 const state = shallowRef<Battle>()
 const stage = ref<HTMLElement>()
 const aim = ref({ x: 0, z: 0 })
+const pointer = ref<{
+  x: number
+  y: number
+  id: number
+  dragged: boolean
+  badge: { left: string; top: string }
+}>()
+const pending = ref(false)
 const matchNumber = ref(0)
 const power = computed(() => Math.round(Math.hypot(aim.value.x, aim.value.z) * 100))
 const host = computed(() => room.value?.host === id.value)
@@ -38,15 +46,22 @@ const ranking = computed(() =>
 )
 const winner = computed(() => state.value?.chairs.find((p) => p.id === state.value?.winner))
 const canAim = computed(
-  () => state.value?.turn === 'aim' && self.value?.out === 0 && !paused.value && !status.value,
+  () =>
+    state.value?.turn === 'aim' &&
+    self.value?.out === 0 &&
+    !self.value.fired &&
+    !pending.value &&
+    !paused.value &&
+    !status.value,
 )
 const hint = computed(() => {
   if (state.value?.turn === 'over') return '本局结束'
   if (self.value?.out) return '已淘汰 · 观战中'
   if (state.value?.turn === 'move') return '滑行中，下回合再瞄准'
-  if (power.value) return '已瞄准 · 倒计时结束自动发射'
-  if (!room.value && session?.waiting) return '点击或拖动场地，瞄准后开始计时'
-  return '点击或拖动瞄准 · 未瞄准将停在原地'
+  if (self.value?.fired || pending.value) return '本回合已发射，等待其他玩家'
+  if (pointer.value?.dragged) return power.value ? '松开发射 · 拉回起点取消' : '松开取消'
+  if (power.value) return '已瞄准 · 按 Enter 或点击发射'
+  return '按住左键向前拖动，松开发射'
 })
 const link = computed(() => location.origin + location.pathname + '?room=' + room.value?.code)
 let session: ReturnType<typeof practice> | undefined
@@ -54,7 +69,6 @@ let view: ReturnType<typeof arena> | undefined
 let timeout = 0,
   frame = 0,
   previous = 0
-let pointer: { x: number; y: number; id: number; dragged: boolean } | undefined
 
 function notify(message: string) {
   note.value = message
@@ -67,9 +81,11 @@ const connection = roomClient<Battle>(meta.id, {
     room.value = data
     map.value = data.settings
     paused.value = data.paused
+    if (data.paused) pending.value = false
     state.value = data.state ?? undefined
   },
   status(value) {
+    if (value) pending.value = false
     status.value = value
   },
   error: notify,
@@ -125,52 +141,71 @@ function toggleManual() {
   stage.value?.focus()
 }
 function pause() {
-  pointer = undefined
+  cancelDrag()
   if (session) paused.value = !paused.value
   else if (host.value) send('pause', !paused.value)
 }
 function fire() {
-  if (!session || !canAim.value || !power.value) return
-  session.fire()
-  state.value = { ...session.match.state }
+  if (!canAim.value || !power.value || pointer.value) return
+  const shot = { ...aim.value, round: state.value!.round }
+  if (session) {
+    session.fire(shot)
+    state.value = { ...session.match.state }
+  } else {
+    pending.value = true
+    send('input', shot)
+  }
+  aim.value = { x: 0, z: 0 }
   stage.value?.focus()
 }
-function submit(x: number, z: number) {
+function preview(x: number, z: number) {
   if (!canAim.value) return
   const strength = Math.hypot(x, z)
   const k = Math.max(1, strength)
   aim.value = strength < 0.01 ? { x: 0, z: 0 } : { x: x / k, z: z / k }
-  const shot = { ...aim.value, round: state.value!.round }
-  if (session) session.input(shot)
-  else send('input', shot)
 }
 function down(e: PointerEvent) {
   if (!canAim.value || !stage.value || e.button !== 0 || !e.isPrimary) return
   stage.value.focus({ preventScroll: true })
   stage.value.setPointerCapture(e.pointerId)
-  pointer = { x: e.clientX, y: e.clientY, id: e.pointerId, dragged: false }
+  pointer.value = {
+    x: e.clientX,
+    y: e.clientY,
+    id: e.pointerId,
+    dragged: false,
+    badge: { left: `clamp(40px, ${e.offsetX}px, 100% - 40px)`, top: `max(50px, ${e.offsetY}px)` },
+  }
 }
 function point(e: PointerEvent) {
-  if (!pointer || pointer.id !== e.pointerId || !stage.value || !self.value) return
-  const dx = e.clientX - pointer.x,
-    dy = e.clientY - pointer.y
-  if (Math.hypot(dx, dy) >= 5) pointer.dragged = true
-  const click = !pointer.dragged
-  if (click && e.type !== 'pointerup') return
+  const start = pointer.value
+  if (!start || start.id !== e.pointerId || !stage.value || !self.value || !view) return
+  const dx = e.clientX - start.x,
+    dy = e.clientY - start.y
+  const drag = view.dragAim(dx, dy)
+  if (drag.x || drag.z) start.dragged = true
+  if (start.dragged) preview(drag.x, drag.z)
+  if (e.type !== 'pointerup') return
+  pointer.value = undefined
+  if (start.dragged) return fire()
   const rect = stage.value.getBoundingClientRect()
-  const v = view?.pointerAim(
-    self.value,
-    click ? e.clientX - rect.left : dx,
-    click ? e.clientY - rect.top : dy,
-    click,
-  )
-  if (e.type === 'pointerup') pointer = undefined
-  if (v) submit(v.x, v.z)
+  const v = view.clickAim(self.value, e.clientX - rect.left, e.clientY - rect.top)
+  if (v) preview(v.x, v.z)
+}
+function cancelDrag() {
+  if (pointer.value) aim.value = { x: 0, z: 0 }
+  pointer.value = undefined
 }
 function key(e: KeyboardEvent) {
   if (!state.value || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return
   if (e.code === 'KeyP' && !e.repeat && state.value.turn !== 'over') return pause()
   if (!canAim.value) return
+  if (pointer.value) {
+    if (e.code === 'Space') {
+      e.preventDefault()
+      cancelDrag()
+    }
+    return
+  }
   if (e.code === 'Enter' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
     fire()
     return
@@ -178,10 +213,10 @@ function key(e: KeyboardEvent) {
   const v = keyboardAim(aim.value, e.code)
   if (!v) return
   e.preventDefault()
-  submit(v.x, v.z)
+  preview(v.x, v.z)
 }
 function blur() {
-  pointer = undefined
+  cancelDrag()
   if (session && !session.match.finished()) paused.value = true
 }
 function hidden() {
@@ -205,10 +240,11 @@ function draw(now: number) {
 }
 watch([() => state.value?.round, matchNumber], () => {
   aim.value = { x: 0, z: 0 }
-  pointer = undefined
+  pending.value = false
+  cancelDrag()
 })
 watch(canAim, (active) => {
-  if (!active) pointer = undefined
+  if (!active) cancelDrag()
   else nextTick(() => stage.value?.focus({ preventScroll: true }))
 })
 watch([() => Boolean(state.value), matchNumber], async ([active]) => {
@@ -394,7 +430,13 @@ onUnmounted(() => {
       <div class="round">
         第 {{ state.round }} 回合
         <span>{{
-          state.turn === 'aim' ? '瞄准' : state.turn === 'move' ? '碰撞中' : '已结束'
+          state.turn === 'aim'
+            ? self?.fired || pending
+              ? '已发射'
+              : '瞄准'
+            : state.turn === 'move'
+              ? '碰撞中'
+              : '已结束'
         }}</span>
       </div>
       <div class="controls">
@@ -409,7 +451,7 @@ onUnmounted(() => {
     </header>
     <div class="clock">
       <div
-        :style="{ width: (state.left / (state.turn === 'aim' ? aimTime : 2450)) * 100 + '%' }"
+        :style="{ width: (state.left / (state.turn === 'aim' ? aimTime : moveTime)) * 100 + '%' }"
       ></div>
     </div>
     <section
@@ -417,16 +459,18 @@ onUnmounted(() => {
       class="stage"
       :class="{ aiming: canAim }"
       tabindex="-1"
-      aria-label="点击或拖动瞄准"
+      aria-label="按住鼠标左键拖动调整方向和力度，松开发射"
       @pointerdown="down"
       @pointermove="point"
       @pointerup="point"
-      @lostpointercapture="pointer = undefined"
+      @pointercancel="cancelDrag()"
+      @lostpointercapture="cancelDrag()"
     >
       <div class="counter">
         {{ state.chairs.filter((c) => !c.out).length }} / {{ state.chairs.length }} 在场
       </div>
-      <div v-if="!room && session?.waiting" class="seconds ready">等待瞄准</div>
+      <div v-if="pointer?.dragged" class="drag-power" :style="pointer.badge">{{ power }}%</div>
+      <div v-if="!room && session?.waiting" class="seconds ready">自由瞄准</div>
       <div v-else-if="state.turn === 'aim'" class="seconds">
         {{ Math.ceil(state.left / 1000) }}<small>s</small>
       </div>
@@ -435,18 +479,18 @@ onUnmounted(() => {
       <h2>操作手册</h2>
       <p>黄色名牌是你。把同事撞出平台，留到最后就赢了。</p>
       <dl>
+        <dt>左键拖动，松开发射</dt>
+        <dd>朝想去的方向拖，越远越用力。拉回起点取消。</dd>
         <dt>单击场地</dt>
-        <dd>朝点击处瞄准，越远越用力。</dd>
-        <dt>按住拖动</dt>
-        <dd>朝前进方向拖，松手保留箭头。</dd>
+        <dd>预览方向，再按 Enter 发射。</dd>
         <dt>WASD / 方向键</dt>
         <dd>微调方向和力度，空格清零。</dd>
       </dl>
       <p class="tip">
         {{
           room
-            ? '每回合瞄准 5 秒，时间到全员同时发射。'
-            : '瞄准后等 5 秒自动发射，或按 Enter 立即发射。'
+            ? '每回合限发一次。请在 5 秒内松手，超时跳过。'
+            : '练习不限瞄准时间。松手后，电脑和你一起出发。'
         }}
       </p>
       <p>
@@ -461,9 +505,11 @@ onUnmounted(() => {
       <strong v-if="canAim" class="meter"
         >力度 {{ power }}%<i><i :style="{ width: power + '%' }"></i></i
       ></strong>
-      <strong v-else>{{ self?.out ? '观战中' : '碰撞中' }}</strong>
+      <strong v-else>{{
+        self?.out ? '观战中' : self?.fired || pending ? '已发射' : '碰撞中'
+      }}</strong>
       <span>{{ hint }}</span>
-      <button v-if="!room && canAim" class="fire" :disabled="!power" @click="fire">
+      <button v-if="canAim" class="fire" :disabled="!power || !!pointer" @click="fire">
         立即发射 ↵
       </button>
       <b v-else>{{
@@ -504,8 +550,11 @@ onUnmounted(() => {
       <button aria-label="关闭手册" @click="helpOpen = false">×</button>
     </div>
     <p>把同事撞下平台，最后留下的人获胜。全员同时出局则平局。</p>
-    <p>单击目标或向前拖动来瞄准，距离决定力度。用 WASD 或方向键微调，空格清零。</p>
-    <p>每回合瞄准 5 秒，时间到一起发射。练习首回合等你瞄准后再计时，按 Enter 可以提前发射。</p>
+    <p>按住左键朝前进方向拖动，拖得越远力度越大，松开发射。拉回起点或按空格取消。</p>
+    <p>
+      也可以单击目标，用 WASD 或方向键微调，按 Enter 发射。练习不限时，联机每回合有 5
+      秒出手，每人一次。
+    </p>
     <p>每回合平台缩到红线内，最多 15 回合。路过道具自动拾取，新道具替换旧道具。</p>
     <p>练习时切走会暂停，联机时由房主统一暂停。出局后可以继续观战。</p>
   </aside>

@@ -1,0 +1,16 @@
+{
+  "id": "gomoku",
+  "name": "五子棋",
+  "description": "黑白轮流落子，横竖斜连成五子即胜。邀同事对弈，或与电脑切磋。",
+  "version": "1.0.0",
+  "category": "strategy",
+  "tags": ["棋类", "五子棋", "局域网", "联机", "双人", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "any",
+  "players": 2,
+  "status": "released",
+  "createdAt": "2026-12-29"
+}
