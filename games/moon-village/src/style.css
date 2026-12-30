@@ -1,0 +1,46 @@
+.moon-village {
+  --poster: url('../cover.webp');
+  --base: #0b1023;
+  --glow: #1d5062;
+  --accent: #ffe0a1;
+  --stroke: #191a2c;
+  --link: #315780;
+  --space: 80px;
+}
+:root[data-theme='dark'] .moon-village {
+  --link: #97dfff;
+}
+.moon-village .poster {
+  aspect-ratio: 16/9;
+}
+.moon-village .match {
+  width: min(1080px, 100%);
+}
+.moon-village .shade {
+  backdrop-filter: blur(6px);
+  overflow: auto;
+  z-index: 2;
+}
+.moon-village .shade .card {
+  width: min(410px, 100%);
+  border: 1px solid #ffe0a16b;
+  background: #131d32;
+  overflow-wrap: anywhere;
+}
+.moon-village .game-area {
+  border-radius: 18px;
+  border: 1px solid #ffe0a154;
+  box-shadow: 0 20px 60px #03071977;
+  background:
+    linear-gradient(#080d2070, #080d20e8),
+    url('./sky.webp') center/cover;
+}
+.moon-village .result span {
+  white-space: normal;
+}
+.moon-village .shade h2 {
+  color: var(--accent);
+}
+.moon-village .instructions {
+  font-size: 14px;
+}

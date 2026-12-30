@@ -26,6 +26,12 @@ pnpm dev:game star-catcher
 | `canvas`（默认） | Canvas 2D 实现的动作、街机、绘图游戏               |
 | `three`          | 用 Three.js 渲染的 3D 游戏，需要浏览器支持 WebGL 2 |
 
+## 好友联机
+
+从游戏内创建房间，分享邀请链接或六位房间号。进入房间后，右下角可以聊天、修改昵称。猜词和身份推理局开局后会锁定昵称。详见[多人游戏服务](docs/multiplayer.md)。
+
+两人就能玩[雾月疑云](games/moon-village/README.md)（最多 6 人，电脑补位）和[符文对决](games/rune-clash/README.md)（最多 4 人，同时暗选），也都支持单人练习。
+
 ## 常用命令
 
 | 命令                                                        | 用途                                                          |

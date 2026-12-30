@@ -60,6 +60,13 @@ export class Gomoku implements Match<Position> {
   step() {
     /* 回合制，无需计时 */
   }
+  rename(id: string, name: string) {
+    const player = this.state.seats.find((p) => p.id === id)
+    if (player) {
+      player.name = name
+      this.state.revision++
+    }
+  }
   remove(id: string) {
     const s = this.state
     if (this.finished() || !s.seats.some((p) => p.id === id)) return

@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="S extends { winner: string; forfeit: boolean }">
+import RoomTools from '@shared/multiplayer/RoomTools.vue'
 import { ref, computed, shallowRef, onUnmounted, useSlots } from 'vue'
 import { roomClient } from './client'
 import { gameStorage } from '../storage'
@@ -74,6 +75,9 @@ const client = roomClient<S>(props.game.id, {
 })
 const send = client.send
 client.resume(invite)
+function soloView(match: Match<S>) {
+  return { ...(match.viewFor?.(me.value).state ?? match.state) }
+}
 function start(mode: 'solo' | 'create' | 'join') {
   if (status.value || room.value) return
   const profile: Profile = { name: name.value.trim(), avatar: 0 }
@@ -88,14 +92,15 @@ function start(mode: 'solo' | 'create' | 'join') {
   me.value = 'local'
   session.value++
   solo = props.practice(profile.name, setting.value)
-  state.value = { ...solo.state }
+  state.value = soloView(solo)
   let last = performance.now()
   function step(now: number) {
-    if (!solo || solo.finished()) return
+    if (!solo) return
     if (!paused.value) {
-      solo.step(Math.min(100, Math.max(0, now - last)))
-      state.value = { ...solo.state }
+      if (!solo.finished()) solo.step(Math.min(100, Math.max(0, now - last)))
+      state.value = soloView(solo)
     }
+    if (solo.finished()) return
     last = now
     frame = requestAnimationFrame(step)
   }
@@ -144,6 +149,10 @@ window.addEventListener('blur', blur)
 document.addEventListener('visibilitychange', hide)
 window.addEventListener('pagehide', dispose)
 onUnmounted(() => dispose())
+function saveNickname(value: string) {
+  name.value = value
+  save.write('name', value)
+}
 </script>
 <template>
   <main class="duel" :class="[game.id, { playing: state }]">
@@ -254,7 +263,12 @@ onUnmounted(() => dispose())
         <div class="shade" v-if="state.winner || paused">
           <div class="card">
             <h2>
-              {{
+              <slot
+                v-if="state.winner && slots.verdict"
+                name="verdict"
+                :state="state"
+                :me="me"
+              /><template v-else>{{
                 state.winner
                   ? state.winner === 'draw'
                     ? '平局'
@@ -263,7 +277,7 @@ onUnmounted(() => dispose())
                       : (room?.players.find((p) => p.id === state?.winner)?.name ?? '对手') +
                         ' 获胜'
                   : '已暂停'
-              }}
+              }}</template>
             </h2>
             <template v-if="state.winner">
               <span v-if="state.forfeit">其他对手已退出或出局，你获胜了</span
@@ -281,4 +295,12 @@ onUnmounted(() => dispose())
     </section>
     <p class="toast" role="status" v-if="message || status">{{ status || message }}</p>
   </main>
+  <RoomTools
+    v-if="room"
+    left-in-lobby
+    :room="room"
+    :me="me"
+    :client="client"
+    @renamed="saveNickname"
+  />
 </template>

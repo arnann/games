@@ -2,6 +2,7 @@ import { randomInt, randomUUID, createHash, timingSafeEqual } from 'node:crypto'
 import type { Server as HttpServer } from 'node:http'
 import { Server, type Socket } from 'socket.io'
 import type {
+  ChatLine,
   Entrance,
   GameRules,
   Match,
@@ -10,8 +11,17 @@ import type {
   Room,
 } from '../shared/multiplayer/protocol'
 
-type Seat = { token: string; socket?: Socket; expires: number; revision?: number }
+type Seat = {
+  since: number
+  talk: () => boolean
+  rename: () => boolean
+  token: string
+  socket?: Socket
+  expires: number
+  revision?: number
+}
 type Table = {
+  history: ChatLine[]
   view: Room<unknown>
   rules: GameRules
   seats: Map<string, Seat>
@@ -29,6 +39,10 @@ export type PublicOptions = {
 // 口令仅在入房时校验，房间快照和重连凭据不包含口令。
 function digest(code: string, value: string) {
   return createHash('sha256').update(code).update(value).digest()
+}
+function clean(value: unknown) {
+  if (typeof value !== 'string' || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)) return ''
+  return value.trim().replace(/\s+/g, ' ')
 }
 function quota(limit: number, ms: number) {
   let reset = 0,
@@ -83,6 +97,19 @@ export function attachRooms(
     },
   })
   const tables = new Map<string, Table>()
+  function permissions(table: Table) {
+    const waiting = table.view.phase === 'waiting'
+    return {
+      chatLock: table.view.phase === 'playing' ? (table.match?.chatLock ?? '') : '',
+      canRename: waiting || (table.view.phase === 'playing' && !!table.match?.rename),
+    }
+  }
+  function publish(table: Table, line: Omit<ChatLine, 'seq'>) {
+    const entry = { ...line, seq: (table.history.at(-1)?.seq ?? 0) + 1 }
+    table.history.push(entry)
+    if (table.history.length > 40) table.history.shift()
+    io.to(table.view.code).emit('chat', table.view.code, entry)
+  }
   function broadcast(table: Table) {
     const room = table.view
     if (table.match?.finished()) {
@@ -90,6 +117,7 @@ export function attachRooms(
       room.phase = 'finished'
       room.paused = false
     }
+    room.social = permissions(table)
     if (!table.match?.viewFor) {
       io.to(room.code).emit('room', room)
       return
@@ -136,7 +164,7 @@ export function attachRooms(
       const rules = registry.get(req?.gameId)
       if (!rules || membership) return reply({ error: '无法进入游戏，请刷新重试' })
       const { profile, code, resume, gameId } = req
-      const name = typeof profile?.name === 'string' ? profile.name.trim() : ''
+      const name = clean(profile?.name)
       if (
         !name ||
         name.length > 12 ||
@@ -161,6 +189,7 @@ export function attachRooms(
           key = String(randomInt(100000, 1000000))
         } while (tables.has(key))
         table = {
+          history: [],
           rules,
           seats: new Map(),
           activeAt: Date.now(),
@@ -204,7 +233,14 @@ export function attachRooms(
         if (room.players.some((p) => p.name === name))
           return reply({ error: '房间中已有同名玩家，换个昵称吧' })
         id = randomUUID()
-        seat = { token: randomUUID(), socket, expires: 0 }
+        seat = {
+          token: randomUUID(),
+          socket,
+          expires: 0,
+          since: table.history.at(-1)?.seq ?? 0,
+          talk: quota(6, 5000),
+          rename: quota(3, 30000),
+        }
         table.seats.set(id, seat)
         room.players.push({ name, avatar: profile.avatar, id, ready: false, online: true })
       }
@@ -213,6 +249,12 @@ export function attachRooms(
       socket.join(room.code)
       appoint(table)
       reply({ ticket: { id, code: room.code, token: seat.token } })
+      if (resume)
+        socket.emit(
+          'history',
+          room.code,
+          table.history.filter((m) => m.seq > seat.since),
+        )
       broadcast(table)
     })
     socket.on('command', (req: Request, reply: Ack) => {
@@ -228,6 +270,30 @@ export function attachRooms(
         membership = undefined
         socket.leave(room.code)
         drop(table, id)
+        return reply({})
+      }
+      if (type === 'chat' || type === 'rename') {
+        const seat = table.seats.get(id)!
+        const { chatLock, canRename } = permissions(table)
+        const value = clean(data)
+        if (!value) return reject('请输入有效内容')
+        if (type === 'chat') {
+          if (chatLock) return reject(chatLock)
+          if (value.length > 160) return reject('每条消息最多 160 字')
+          if (!seat.talk()) return reject('发言太快，稍等一下')
+          publish(table, { id, name: me.name, text: value })
+        } else {
+          if (!canRename) return reject('请回到准备室改名')
+          if (value.length > 12) return reject('昵称最多 12 个字符')
+          if (value === me.name) return reply({})
+          if (room.players.some((p) => p.name === value)) return reject('房间中已有同名玩家')
+          if (!seat.rename()) return reject('改名太频繁，请稍后再试')
+          table.match?.rename?.(id, value)
+          publish(table, { id, name: me.name, text: value, renamed: true })
+          me.name = value
+          broadcast(table)
+        }
+        table.activeAt = Date.now()
         return reply({})
       }
       if (type === 'input') {

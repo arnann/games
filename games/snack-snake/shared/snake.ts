@@ -172,6 +172,12 @@ export class SnakeMatch implements Match<Board> {
     queue.push(data)
     this.queue.set(id, queue)
   }
+  rename(id: string, name: string) {
+    const player = this.state.snakes.find((p) => p.id === id)
+    if (player) {
+      player.name = name
+    }
+  }
   remove(id: string) {
     this.queue.delete(id)
     this.state.snakes = this.state.snakes.filter((s) => s.id !== id)

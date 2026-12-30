@@ -1,0 +1,16 @@
+{
+  "id": "rune-clash",
+  "name": "符文对决",
+  "description": "暗选符文，同时揭牌。用镜盾反击雷矛，还是用虚刃破盾？",
+  "version": "1.0.0",
+  "category": "strategy",
+  "tags": ["卡牌", "策略", "暗选", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "vanilla",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 4,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "moon-village",
+  "name": "雾月疑云",
+  "description": "月黑风高，谁留下了狼迹？查验、辩论、匿名投票，两个人也能开村。",
+  "version": "1.0.0",
+  "category": "strategy",
+  "tags": ["狼人杀", "推理", "投票", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "vanilla",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 6,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}

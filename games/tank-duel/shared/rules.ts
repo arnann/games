@@ -129,6 +129,12 @@ export class Battle {
   finished() {
     return !!this.state.winner
   }
+  rename(id: string, name: string) {
+    const player = this.state.tanks.find((p) => p.id === id)
+    if (player) {
+      player.name = name
+    }
+  }
   remove(id: string) {
     const s = this.state
     const i = s.tanks.findIndex((t) => t.id === id)

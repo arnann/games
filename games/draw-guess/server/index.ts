@@ -21,6 +21,7 @@ export class DrawingMatch implements Match<Round> {
   private lines: Ink[] = []
   private base = 0
   private duration: number
+  readonly chatLock = '本局请使用猜词区，结算后恢复聊天'
   private guesses = new Map<string, number>()
   constructor(players: Pick<Player, 'id' | 'name'>[], setting: number) {
     this.duration = settings[setting].seconds * 1000

@@ -96,6 +96,12 @@ export class Battle {
     this.solo = solo
     this.state = arena(players, setting)
   }
+  rename(id: string, name: string) {
+    const player = this.state.pilots.find((p) => p.id === id)
+    if (player) {
+      player.name = name
+    }
+  }
   remove(id: string) {
     const s = this.state,
       p = s.pilots.find((p) => p.id === id)

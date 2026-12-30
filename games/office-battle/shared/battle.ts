@@ -187,6 +187,12 @@ export class OfficeMatch implements Match<Battle> {
     this.slideLeft = moveTime
     if (this.alive().every((c) => c.fired)) this.finishAiming()
   }
+  rename(id: string, name: string) {
+    const player = this.state.chairs.find((p) => p.id === id)
+    if (player) {
+      player.name = name
+    }
+  }
   remove(id: string) {
     const chair = this.alive().find((c) => c.id === id)
     if (chair) chair.out = this.state.round

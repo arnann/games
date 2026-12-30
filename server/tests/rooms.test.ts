@@ -5,6 +5,15 @@ import { once } from 'node:events'
 import { io, type Socket } from 'socket.io-client'
 import { attachRooms } from '../rooms'
 import type { GameRules, Entrance, Room, Request, Reply } from '../../shared/multiplayer/protocol'
+import village from '../../games/moon-village/server/index'
+import clash from '../../games/rune-clash/server/index'
+import type { State as VillageState } from '../../games/moon-village/shared/rules'
+import type { State as ClashState } from '../../games/rune-clash/shared/rules'
+import type { ChatLine } from '../../shared/multiplayer/protocol'
+import raceRules from '../../games/apex-rush/server/index'
+import poolRules from '../../games/pool-hall/server/index'
+import gomokuRules from '../../games/gomoku/server/index'
+import snakeRules from '../../games/snack-snake/server/index'
 import tankRules from '../../games/tank-duel/server/index'
 import artilleryRules from '../../games/artillery-war/server/index'
 import rules from '../../games/office-battle/server/index'
@@ -19,6 +28,8 @@ async function service<State = Battle>(t: TestContext, grace = 30000) {
     app,
     new Map<string, GameRules>([
       ['draw-guess', drawRules],
+      ['moon-village', village],
+      ['rune-clash', clash],
       [gameId, rules],
       ['second', rules],
       ['tank-duel', tankRules],
@@ -38,6 +49,9 @@ async function service<State = Battle>(t: TestContext, grace = 30000) {
   return async (name: string, code?: string, resume?: string, game = gameId) => {
     const socket = io('http://127.0.0.1:' + address.port, { forceNew: true, reconnection: false })
     clients.push(socket)
+    const lines: ChatLine[] = []
+    socket.on('history', (_, items) => lines.push(...items))
+    socket.on('chat', (_, item) => lines.push(item))
     let latest: Room<State>
     socket.on('room', (r) => (latest = r))
     function waitFor(predicate: (r: Room<State>) => boolean) {
@@ -60,7 +74,7 @@ async function service<State = Battle>(t: TestContext, grace = 30000) {
       .emitWithAck('enter', { gameId: game, profile, code, resume } satisfies Entrance)
     const send = (type: Request['type'], data?: unknown): Promise<Reply> =>
       socket.timeout(3000).emitWithAck('command', { type, data })
-    return { ...res, send, socket, waitFor }
+    return { ...res, send, socket, waitFor, lines }
   }
 }
 
@@ -146,6 +160,8 @@ test('三端联机时只给画手发题，猜中不泄题，重连补全笔迹',
   await b.send('ready', true)
   await c.send('ready', true)
   await a.send('start')
+  assert.ok((await a.send('chat', '偷看')).error)
+  assert.ok((await a.send('rename', '改名')).error)
   const choices = (await a.waitFor((r) => r.state?.phase === 'choose')).state!.options!
   assert.equal(choices.length, 3)
   const waiting = await c.waitFor((r) => r.state?.phase === 'choose')
@@ -208,3 +224,122 @@ for (const [game, count] of [
     await again.waitFor((r) => r.phase === 'playing' && r.players.length === 2)
   })
 }
+
+test('聊天按房隔离，重连按席位恢复，重名和刷屏受限，对局可改名', async (t) => {
+  const enter = await service(t)
+  const host = await enter('甲')
+  const other = await enter('外人')
+  const code = host.ticket!.code
+  await host.send('chat', '入房前')
+  const guest = await enter('乙', code)
+  assert.ok((await guest.send('rename', ' 甲 ')).error)
+  assert.ok((await guest.send('chat', '   ')).error)
+  assert.ok((await guest.send('chat', '字'.repeat(161))).error)
+  await guest.send('rename', '新人')
+  await guest.send('chat', '准备好了')
+  await guest.send('ready', true)
+  await host.send('start')
+  await host.send('pause', true)
+  await guest.send('rename', '高手')
+  const room = await host.waitFor((r) => r.state?.chairs[1]?.name === '高手')
+  assert.equal(room.players[1].name, '高手')
+  assert.equal(host.lines[2].name, '新人')
+  assert.equal(host.lines[2].text, '准备好了')
+  guest.socket.disconnect()
+  await host.waitFor((r) => !r.players[1].online)
+  await host.send('chat', '等你回来')
+  const back = await enter('乙', code, guest.ticket!.token)
+  const restored = await back.waitFor((r) => r.paused)
+  assert.equal(restored.players[1].name, '高手')
+  assert.deepEqual(
+    back.lines.map((l) => l.text),
+    ['新人', '准备好了', '高手', '等你回来'],
+  )
+  for (let i = 0; i < 4; i++) assert.ok(!(await host.send('chat', '好')).error)
+  assert.ok((await host.send('chat', '好')).error)
+  assert.deepEqual(other.lines, [])
+})
+test('双人推理夜间禁言，讨论开放，投票结算可重开', async (t) => {
+  const enter = await service<VillageState>(t)
+  const a = await enter('甲', undefined, undefined, 'moon-village')
+  const b = await enter('乙', a.ticket!.code, undefined, 'moon-village')
+  await b.send('ready', true)
+  await a.send('start')
+  assert.ok((await a.send('chat', '夜聊')).error)
+  assert.ok((await a.send('rename', '换人')).error)
+  for (const p of [a, b])
+    await p.send('input', {
+      phase: '夜幕',
+      action: 'lock',
+      target: p === a ? b.ticket!.id : a.ticket!.id,
+    })
+  const r = await a.waitFor((r) => r.state?.phase === '讨论')
+  assert.ok(r.state?.report)
+  assert.equal(r.state.seats.length, 4)
+  assert.ok(!(await b.send('chat', '讨论')).error)
+  for (const p of [a, b]) await p.send('input', { phase: '讨论', action: 'ready' })
+  for (const phase of ['投票', '加赛']) {
+    const room = await a.waitFor((r) => r.state?.phase === phase || r.phase === 'finished')
+    if (room.phase === 'finished') break
+    for (const p of [a, b])
+      await p.send('input', {
+        phase,
+        action: 'lock',
+        target: room.state!.candidates.find((id) => id !== p.ticket!.id),
+      })
+  }
+  await b.waitFor((r) => r.phase === 'finished')
+  await a.send('reset')
+  assert.ok(!(await a.send('rename', '新名字')).error)
+})
+test('符文双人暗选，重连保留手牌与锁定，结算后可同房再开', async (t) => {
+  const enter = await service<ClashState>(t)
+  const a = await enter('甲', undefined, undefined, 'rune-clash')
+  const code = a.ticket!.code
+  const b = await enter('乙', code, undefined, 'rune-clash')
+  await b.send('ready', true)
+  await a.send('start')
+  const hand = (await b.waitFor((r) => !!r.state)).state!.hand
+  await b.send('input', { round: 1, card: 0, target: a.ticket!.id })
+  const first = await a.waitFor((r) => !!r.state?.seats[1].locked)
+  assert.equal(first.state?.seats[1].last, '')
+  b.socket.disconnect()
+  const back = await enter('乙', code, b.ticket!.token, 'rune-clash')
+  const resumed = await back.waitFor((r) => !!r.state?.seats[1].locked)
+  assert.deepEqual(resumed.state?.hand, hand)
+  await a.send('input', { round: 1, card: 5 })
+  await back.waitFor((r) => r.state?.round === 2 && r.state.seats[1].hp === 17)
+  for (let round = 2; round <= 12; round++) {
+    for (const p of [a, back]) await p.send('input', { round, card: 7 })
+    await a.waitFor((r) => r.state?.round === round + 1 || r.phase === 'finished')
+  }
+  await a.send('reset')
+  await back.send('ready', true)
+  await a.send('start')
+  await back.waitFor((r) => r.state?.round === 1)
+})
+
+test('所有允许对局改名的游戏按玩家 ID 更新展示名', () => {
+  for (const [rules, key] of [
+    [raceRules, 'cars'],
+    [poolRules, 'players'],
+    [gomokuRules, 'seats'],
+    [snakeRules, 'snakes'],
+    [tankRules, 'tanks'],
+    [artilleryRules, 'pilots'],
+    [clash, 'seats'],
+  ] as const) {
+    const players = ['甲', '乙'].map((id) => ({
+      id,
+      name: id,
+      avatar: 0,
+      online: true,
+      ready: true,
+    }))
+    const match = rules.create(players, 0)
+    match.rename('乙', '小枫')
+    const list = (match.state as unknown as Record<string, { id: string; name: string }[]>)[key]
+    assert.equal(list.find((p) => p.id === '乙')?.name, '小枫')
+    assert.equal(list.find((p) => p.id === '甲')?.name, '甲')
+  }
+})

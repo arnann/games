@@ -43,3 +43,9 @@ pnpm lan
 - 玩家使用 ready 设置准备状态。房主通过 settings 选择玩法，其他玩家在线且已准备后用 start 开局。对局时 input 只传客户端意图，pause 由房主统一控制。结束后房主发送 reset 回到准备室，所有人重新准备。
 - 每个标签页通过 sessionStorage 保留自己的席位凭据。分享链接只携带房间号。掉线保留席位 30 秒，离线房主立即转交权限。超时或主动退出会移除席位，空房自动销毁。
 - 公共接口在 [protocol.ts](../shared/multiplayer/protocol.ts)，房间行为在 [rooms.ts](../server/rooms.ts)。
+
+## 房间聊天与昵称
+
+`DuelRoom.vue` 已包含 `RoomTools.vue`。自定义房间界面将 room、me 和 client 传给 RoomTools，并监听 renamed 保存本游戏昵称。房间通过独立的 chat 事件传送消息和改名公告，重连的 history 只补发入座后最近 40 条记录。消息仅存在房间内存中，不含在对局快照里。每席每 5 秒最多发送 6 条，每条最多 160 个字符。
+
+准备室允许改名。比赛要支持中途改名时，需实现 Match.rename 更新游戏内的名字。昵称在房间里唯一，最多 12 个字符，每席每 30 秒最多改名 3 次。结算后回准备室再改。可用 Match.chatLock 指明当前禁言原因，服务端同时校验。你画我猜对局期间使用猜词区，雾月疑云夜间禁言，这两款对局中也会锁定昵称。

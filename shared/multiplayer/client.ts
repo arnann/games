@@ -1,6 +1,7 @@
+import { shallowRef } from 'vue'
 import { askRoomPassword } from './password'
 import { io } from 'socket.io-client'
-import type { Command, Entrance, Reply, Room, Ticket } from './protocol'
+import type { ChatLine, Command, Entrance, Reply, Room, Ticket } from './protocol'
 
 export function roomClient<State>(
   gameId: string,
@@ -12,6 +13,7 @@ export function roomClient<State>(
   },
 ) {
   const socket = io({ autoConnect: false, forceNew: true, timeout: 4000 })
+  const chat = shallowRef<ChatLine[]>([])
   const key = 'games:' + gameId + ':seat'
   let ticket: Ticket | undefined
   let login: Entrance | undefined
@@ -23,6 +25,7 @@ export function roomClient<State>(
   }
   function forget() {
     dismiss()
+    chat.value = []
     ticket = undefined
     connected = false
     login = undefined
@@ -67,6 +70,12 @@ export function roomClient<State>(
       })
   }
   socket.on('connect', () => requestSeat())
+  socket.on('history', (code: string, lines: ChatLine[]) => {
+    if (ticket?.code === code) chat.value = lines
+  })
+  socket.on('chat', (code: string, line: ChatLine) => {
+    if (ticket?.code === code) chat.value = [...chat.value.slice(-39), line]
+  })
   socket.on('expired', () => fail('房间长时间无操作，已关闭'))
   socket.on('room', (room: Room<State>) => {
     if (ticket && room.code === ticket.code) events.room(room, ticket.id)
@@ -88,10 +97,11 @@ export function roomClient<State>(
     events.status('正在连接…')
     socket.connect()
   }
-  function send(type: Command, data?: unknown) {
-    if (!connected) return
+  function send(type: Command, data?: unknown, done?: (error?: string) => void) {
+    if (!connected) return done?.('正在重连，请稍后再试')
     socket.timeout(3000).emit('command', { type, data }, (err: Error | null, res: Reply) => {
       if (type === 'leave') return forget()
+      if (done) return done(err ? '请求超时' : res?.error)
       if (err && type !== 'input') events.error('请求超时')
       else if (res?.error) events.error(res.error)
     })
@@ -99,6 +109,7 @@ export function roomClient<State>(
   return {
     enter,
     send,
+    chat,
     resume(invite: string) {
       try {
         const req = JSON.parse(sessionStorage.getItem(key) ?? 'null')

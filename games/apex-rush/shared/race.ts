@@ -154,6 +154,12 @@ export class Race {
   finished() {
     return !!this.state.winner
   }
+  rename(id: string, name: string) {
+    const player = this.state.cars.find((p) => p.id === id)
+    if (player) {
+      player.name = name
+    }
+  }
   remove(id: string) {
     const s = this.state
     const car = s.cars.find((c) => c.id === id)

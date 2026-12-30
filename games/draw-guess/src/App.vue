@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RoomTools from '@shared/multiplayer/RoomTools.vue'
 import { ref, shallowRef, computed, watch, onUnmounted } from 'vue'
 import { gameStorage } from '@shared/storage'
 import { roomClient } from '@shared/multiplayer/client'
@@ -208,6 +209,10 @@ onUnmounted(() => {
   window.removeEventListener('pagehide', cleanup)
   window.removeEventListener('pageshow', restore)
 })
+function saveNickname(value: string) {
+  name.value = value
+  prefs.write('name', value)
+}
 </script>
 <template>
   <main v-if="!state && !solo" class="lobby">
@@ -518,4 +523,5 @@ onUnmounted(() => {
   <div class="toast" v-if="status || note" role="status">
     {{ status || note }} <button v-if="status" @click="connection.leave">取消</button>
   </div>
+  <RoomTools v-if="room" :room="room" :me="me" :client="connection" @renamed="saveNickname" />
 </template>
