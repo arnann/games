@@ -1,0 +1,45 @@
+.moving-out {
+  --space: 94px;
+  --poster: url('../cover.webp');
+  --base: #092737;
+  --glow: #327473;
+  --accent: #ffbb52;
+  --stroke: #121b34;
+  --link: #006f68;
+}
+:root[data-theme='dark'] .moving-out {
+  --link: #ffbb52;
+}
+.moving-out .poster {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: #092737;
+  aspect-ratio: 16/9;
+}
+.moving-out canvas {
+  cursor: default;
+}
+.moving-out select {
+  font-weight: 700;
+  width: 100%;
+}
+.moving-out .controls {
+  margin: 8px auto 0;
+}
+.moving-out .result b {
+  overflow-wrap: anywhere;
+}
+.moving-out .shade .card {
+  max-height: 100%;
+  overflow: auto;
+  justify-content: safe center;
+  gap: 9px;
+}
+.moving-out .lobby {
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 26vw, 410px);
+}
+@media (max-width: 760px) {
+  .moving-out .lobby {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "id": "bomb-party",
+  "name": "炸弹派对",
+  "description": "炸开木箱，捡起强化道具，躲过连环爆炸和收缩的战场，活到最后！",
+  "version": "1.0.0",
+  "category": "action",
+  "tags": ["炸弹", "生存", "混战", "道具", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 8,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}

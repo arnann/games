@@ -9,6 +9,7 @@ const props = defineProps<{
   game: { id: string; name: string; players: number }
   settings: string[]
   names: string[]
+  cooperative?: boolean
   practice: (name: string, setting: number) => Match<S>
 }>()
 const slots = useSlots()
@@ -168,7 +169,9 @@ function saveNickname(value: string) {
         </template>
         <template v-else-if="!room">
           <div class="row">
-            <h2>{{ joining ? '加入房间' : `2–${game.players} 人对战` }}</h2>
+            <h2>
+              {{ joining ? '加入房间' : `2–${game.players} 人${cooperative ? '合作' : '对战'}` }}
+            </h2>
             <button class="text" @click="help = true">玩法说明 ↗</button>
           </div>
           <label for="name">我的昵称</label>
@@ -221,7 +224,9 @@ function saveNickname(value: string) {
               }}</span>
             </div>
           </div>
-          <div v-if="room.players.length === 1" class="player">等待对手加入…</div>
+          <div v-if="room.players.length === 1" class="player">
+            等待{{ cooperative ? '队友' : '对手' }}加入…
+          </div>
           <slot name="settings" :setting="setting" :select="chooseSetting" :disabled="!host">
             <select
               aria-label="对局设置"

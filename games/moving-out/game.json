@@ -1,0 +1,16 @@
+{
+  "id": "moving-out",
+  "name": "下班大作战",
+  "description": "下班前把办公室搬空！合抬沙发、转弯过门，把家具安全送上货车。",
+  "version": "1.0.0",
+  "category": "casual",
+  "tags": ["合作", "搬运", "办公室", "物理", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 4,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}

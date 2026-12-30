@@ -1,0 +1,45 @@
+.bomb-party {
+  --space: 94px;
+  --poster: url('../cover.webp');
+  --base: #10122b;
+  --glow: #423785;
+  --accent: #ffe256;
+  --stroke: #121b34;
+  --link: #5f46cf;
+}
+:root[data-theme='dark'] .bomb-party {
+  --link: #ffe256;
+}
+.bomb-party .poster {
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: #10122b;
+  aspect-ratio: 16/9;
+}
+.bomb-party canvas {
+  cursor: default;
+}
+.bomb-party select {
+  font-weight: 700;
+  width: 100%;
+}
+.bomb-party .controls {
+  margin: 8px auto 0;
+}
+.bomb-party .result b {
+  overflow-wrap: anywhere;
+}
+.bomb-party .shade .card {
+  max-height: 100%;
+  overflow: auto;
+  justify-content: safe center;
+  gap: 9px;
+}
+.bomb-party .lobby {
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 26vw, 410px);
+}
+@media (max-width: 760px) {
+  .bomb-party .lobby {
+    grid-template-columns: 1fr;
+  }
+}
