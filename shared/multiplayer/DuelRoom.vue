@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="S extends { winner: string; forfeit: boolean }">
-import { ref, computed, shallowRef, onUnmounted } from 'vue'
+import { ref, computed, shallowRef, onUnmounted, useSlots } from 'vue'
 import { roomClient } from './client'
 import { gameStorage } from '../storage'
 import type { Room, Match, Profile } from './protocol'
@@ -10,6 +10,7 @@ const props = defineProps<{
   names: string[]
   practice: (name: string, setting: number) => Match<S>
 }>()
+const slots = useSlots()
 const save = gameStorage(props.game.id)
 const invite = new URLSearchParams(location.search).get('room') ?? ''
 const saved = save.read('name', '')
@@ -32,6 +33,11 @@ const ready = computed(() => room.value?.players.find((p) => p.id === me.value)?
 const link = computed(() => location.origin + location.pathname + '?room=' + room.value?.code)
 const field = ref<HTMLInputElement>()
 let solo: Match<S> | undefined
+let creationSetting = 0
+function chooseSetting(index: number) {
+  if (!room.value) setting.value = index
+  else if (host.value) send('settings', index)
+}
 let frame = 0,
   toast = 0
 function notify(text: string) {
@@ -40,6 +46,7 @@ function notify(text: string) {
   toast = window.setTimeout(() => (message.value = ''), 2800)
 }
 function clear() {
+  creationSetting = 0
   cancelAnimationFrame(frame)
   solo = undefined
   room.value = undefined
@@ -54,6 +61,10 @@ const client = roomClient<S>(props.game.id, {
     me.value = id
     state.value = data.state ?? undefined
     paused.value = data.paused
+    // 只在新建房间的首个快照应用开局前的选择。加入或重连时以服务端为准。
+    if (creationSetting && data.host === id && data.phase === 'waiting')
+      send('settings', creationSetting)
+    creationSetting = 0
     setting.value = data.settings
     help.value = false
   },
@@ -70,6 +81,7 @@ function start(mode: 'solo' | 'create' | 'join') {
   if (mode === 'join' && !/^\d{6}$/.test(code.value)) return notify('请输入六位房间号')
   save.write('name', profile.name)
   message.value = ''
+  if (mode === 'create' && slots.settings) creationSetting = setting.value
   if (mode !== 'solo')
     return client.enter({ profile, code: mode === 'join' ? code.value : undefined })
   clear()
@@ -174,6 +186,7 @@ onUnmounted(() => dispose())
             <button @click="joining = false">返回</button>
           </template>
           <template v-else>
+            <slot name="settings" :setting="setting" :select="chooseSetting" :disabled="false" />
             <button class="strong" @click="start('create')">创建房间</button>
             <button @click="joining = true">加入房间</button>
             <div class="divider">或</div>
@@ -200,14 +213,16 @@ onUnmounted(() => dispose())
             </div>
           </div>
           <div v-if="room.players.length === 1" class="player">等待对手加入…</div>
-          <select
-            aria-label="对局设置"
-            :disabled="!host"
-            :value="setting"
-            @change="send('settings', Number(($event.target as HTMLSelectElement).value))"
-          >
-            <option v-for="(opt, i) in settings" :key="opt" :value="i">{{ opt }}</option>
-          </select>
+          <slot name="settings" :setting="setting" :select="chooseSetting" :disabled="!host">
+            <select
+              aria-label="对局设置"
+              :disabled="!host"
+              :value="setting"
+              @change="send('settings', Number(($event.target as HTMLSelectElement).value))"
+            >
+              <option v-for="(opt, i) in settings" :key="opt" :value="i">{{ opt }}</option>
+            </select>
+          </slot>
           <button
             v-if="host"
             class="strong"

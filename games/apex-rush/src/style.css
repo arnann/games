@@ -1,0 +1,80 @@
+.apex-rush {
+  --poster: url('../cover.webp');
+  --base: #07132b;
+  --glow: #215276;
+  --stroke: #0c1e39;
+  --accent: #ddff53;
+  --link: #126b87;
+  --space: 199px;
+}
+.apex-rush .poster {
+  aspect-ratio: 16/9;
+}
+:root[data-theme='dark'] .apex-rush {
+  --link: #72e8de;
+}
+.apex-rush.playing {
+  background: radial-gradient(ellipse at top, #182f4b, #091022 75%);
+  --field: #17283f;
+  --edge: #3f5770;
+}
+.apex-rush canvas {
+  cursor: default;
+}
+.apex-rush header b {
+  font-style: italic;
+  color: var(--accent);
+}
+.apex-rush .strip {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  background: #0b1629;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.strip strong {
+  margin-right: auto;
+  color: #ecff9f;
+}
+.strip span:last-child {
+  min-width: 96px;
+  text-align: right;
+  color: #73ffe7;
+}
+.apex-rush .seat {
+  background: #122138;
+}
+.apex-rush .seat.active {
+  box-shadow: inset 0 0 0 1px currentColor;
+  background: #1b304a;
+}
+.apex-rush .controls button {
+  touch-action: none;
+  user-select: none;
+}
+.hint {
+  text-align: center;
+  font-size: 13px;
+  color: #a4bdd6;
+  margin: 6px auto 0;
+}
+@media (max-height: 680px), (max-width: 800px) {
+  .apex-rush {
+    --space: 176px;
+  }
+  .apex-rush .strip,
+  .hint {
+    font-size: 12px;
+  }
+  .apex-rush .controls {
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .apex-rush .controls button {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}

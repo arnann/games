@@ -1,0 +1,16 @@
+{
+  "id": "pool-hall",
+  "name": "台球会馆",
+  "description": "双人黑八，三四人轮流争分。瞄准、拉杆，试试一杆清台！",
+  "version": "1.0.0",
+  "category": "sports",
+  "tags": ["台球", "黑八", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 4,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}

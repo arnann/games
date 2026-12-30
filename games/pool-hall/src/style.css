@@ -1,0 +1,135 @@
+.pool-hall {
+  --poster: url('../cover.webp');
+  --base: #031615;
+  --glow: #15493f;
+  --stroke: #10281f;
+  --accent: #f5c86b;
+  --link: #006550;
+  --space: 195px;
+}
+.pool-hall .lobby {
+  border-color: #ae884e;
+}
+.pool-hall .poster {
+  aspect-ratio: 16/9;
+}
+:root[data-theme='dark'] .pool-hall {
+  --link: #92dfcc;
+}
+.pool-hall.playing {
+  --field: #183833;
+  --edge: #38645b;
+  background: radial-gradient(ellipse at top, #133732, #041311);
+}
+.pool-hall .seat {
+  background: #0b2422;
+  color: #b2ded3;
+  border-color: #51786c;
+}
+.pool-hall .seat.active {
+  background: #29463b;
+  color: #ffe0a3;
+  border-color: #f5c86b;
+}
+.pool-hall canvas {
+  border-radius: 3.4% / 6%;
+}
+.match-strip,
+.targets,
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.match-strip {
+  font-size: 14px;
+  justify-content: space-between;
+  color: #f6e6c6;
+  margin: 8px 2px;
+}
+.match-strip > span {
+  color: #7ae8c7;
+  font-weight: bold;
+}
+.targets {
+  gap: 3px;
+  font-size: 13px;
+}
+.targets span {
+  margin-right: 4px;
+}
+.targets i {
+  display: grid;
+  place-items: center;
+  font: 800 11px Arial;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  color: white;
+  background: var(--ball);
+  text-shadow: 0 1px 3px #000;
+  box-shadow:
+    inset 0 1px 3px #ffffff83,
+    inset 1px -3px 4px #1115;
+}
+.targets i.stripe {
+  background: linear-gradient(#fff 16%, var(--ball) 17% 83%, #fff 84%);
+}
+.pool-hall .controls {
+  justify-content: space-between;
+  margin: 9px 0;
+}
+.pool-hall .controls label {
+  margin: 0;
+}
+.controls output {
+  min-width: 39px;
+  font-variant-numeric: tabular-nums;
+}
+.controls input {
+  width: clamp(110px, 13vw, 200px);
+  padding: 0;
+  accent-color: #efbe66;
+}
+.pool-hall .shoot {
+  color: #21200f;
+  background: var(--accent);
+  padding: 7px 26px;
+}
+.outcome {
+  margin-right: auto;
+  color: #a8dccb;
+}
+.warning {
+  color: #ffc47f;
+}
+.tips {
+  text-align: center;
+  color: #a5c5ba;
+  font-size: 13px;
+}
+@media (max-width: 850px), (max-height: 660px) {
+  .match-strip,
+  .targets,
+  .pool-hall .controls,
+  .pool-hall .controls button {
+    font-size: 12px;
+  }
+  .targets i {
+    width: 15px;
+    height: 15px;
+    font-size: 10px;
+  }
+  .targets {
+    gap: 1px;
+  }
+  .pool-hall .controls button {
+    padding: 5px 7px;
+  }
+  .tips {
+    font-size: 11px;
+  }
+  .pool-hall .controls {
+    gap: 4px;
+  }
+}

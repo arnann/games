@@ -1,0 +1,16 @@
+{
+  "id": "apex-rush",
+  "name": "弯道飞驰",
+  "description": "8 条赛道，4 档难度。挑选地图，与电脑或 2–4 人同场竞速！",
+  "version": "1.1.0",
+  "category": "sports",
+  "tags": ["赛车", "竞速", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 4,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}
