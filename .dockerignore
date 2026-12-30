@@ -1,0 +1,16 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!scripts/**
+!server/**
+!shared/**
+!games/**
+!portal/**
+!index.html
+**/.env*
+**/node_modules
+**/*.key
+**/*.pem
+**/*.log

@@ -1,0 +1,48 @@
+.artillery-war {
+  --space: 183px;
+  --poster: url('../cover.webp');
+  --base: #171738;
+  --glow: #5c4583;
+  --stroke: #281943;
+  --accent: #ffb45b;
+  --link: #6442ab;
+}
+:root[data-theme='dark'] .artillery-war {
+  --link: #c9adff;
+}
+@media (max-height: 630px), (max-width: 860px) {
+  .artillery-war .controls {
+    gap: 4px;
+    font-size: 12px;
+    margin-top: 5px;
+  }
+  .artillery-war .controls button {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  .artillery-war .controls input[type='range'] {
+    width: 74px;
+  }
+  .artillery-war .controls label {
+    font-size: 12px;
+  }
+}
+.controls .fire {
+  background: #ffb45b;
+  color: #281943;
+}
+.controls input[type='range'] {
+  padding: 0;
+  width: 96px;
+  accent-color: #ffb45b;
+}
+.controls label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.controls output {
+  min-width: 40px;
+  font-variant-numeric: tabular-nums;
+}

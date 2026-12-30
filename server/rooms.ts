@@ -1,4 +1,4 @@
-import { randomInt, randomUUID } from 'node:crypto'
+import { randomInt, randomUUID, createHash, timingSafeEqual } from 'node:crypto'
 import type { Server as HttpServer } from 'node:http'
 import { Server, type Socket } from 'socket.io'
 import type {
@@ -16,15 +16,64 @@ type Table = {
   rules: GameRules
   seats: Map<string, Seat>
   match?: Match
+  password?: Buffer
+  activeAt: number
 }
 type Ack = (reply: Reply) => void
 
-export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, grace = 30000) {
+export type PublicOptions = {
+  origin: string
+  stats: { rooms: number; online: number }
+  idleMs?: number
+}
+// 口令仅在入房时校验，房间快照和重连凭据不包含口令。
+function digest(code: string, value: string) {
+  return createHash('sha256').update(code).update(value).digest()
+}
+function quota(limit: number, ms: number) {
+  let reset = 0,
+    count = 0
+  return () => {
+    const now = Date.now()
+    if (now >= reset) {
+      reset = now + ms
+      count = 0
+    }
+    return ++count <= limit
+  }
+}
+export function attachRooms(
+  http: HttpServer,
+  registry: Map<string, GameRules>,
+  grace = 30000,
+  publicHost?: PublicOptions,
+) {
+  // Caddy overwrites this header. The container port has no host port mapping.
+  const clients = new Map<string, { connect: () => boolean; enter: () => boolean; until: number }>()
+  function limits(ip: string) {
+    let client = clients.get(ip)
+    if (!client) {
+      client = { connect: quota(60, 60000), enter: quota(60, 60000), until: 0 }
+      clients.set(ip, client)
+    }
+    client.until = Date.now() + 60000
+    return client
+  }
   const io = new Server(http, {
     serveClient: false,
+    perMessageDeflate: publicHost ? { threshold: 1024, zlibDeflateOptions: { level: 2 } } : false,
     maxHttpBufferSize: 8192,
     allowRequest: (req, done) => {
       const origin = req.headers.origin
+      if (publicHost) {
+        const ip = req.headers['x-real-ip']
+        const allowed =
+          typeof ip === 'string' &&
+          req.headers.host === new URL(publicHost.origin).host &&
+          (!origin || origin === publicHost.origin) &&
+          limits(ip).connect()
+        return done(null, allowed)
+      }
       done(
         null,
         !origin ||
@@ -37,6 +86,7 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
   function broadcast(table: Table) {
     const room = table.view
     if (table.match?.finished()) {
+      if (room.phase !== 'finished') table.activeAt = Date.now()
       room.phase = 'finished'
       room.paused = false
     }
@@ -70,9 +120,19 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
     broadcast(table)
   }
   io.on('connection', (socket) => {
+    const messages = quota(180, 1000)
+    const controls = quota(25, 1000)
+    const ip = socket.request.headers['x-real-ip'] as string
+    if (publicHost) {
+      socket.use((_, next) => {
+        if (messages()) next()
+        else socket.disconnect(true)
+      })
+    }
     let membership: { table: Table; id: string } | undefined
     socket.on('enter', (req: Entrance, reply: Ack) => {
       if (typeof reply !== 'function') return
+      if (publicHost && !limits(ip).enter()) return reply({ error: '入房过于频繁，请稍后再试' })
       const rules = registry.get(req?.gameId)
       if (!rules || membership) return reply({ error: '无法进入游戏，请刷新重试' })
       const { profile, code, resume, gameId } = req
@@ -85,8 +145,17 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         profile.avatar >= rules.avatars
       )
         return reply({ error: '请填写 1 至 12 个字符的昵称并选择头像' })
+      const pass = req.passphrase
+      if (
+        pass !== undefined &&
+        (typeof pass !== 'string' || pass.length > 48 || (pass.length > 0 && pass.length < 4))
+      )
+        return reply({ error: '房间口令需要 4 至 48 个字符' })
       let table = code ? tables.get(code) : undefined
       if (code === undefined && !resume) {
+        if (publicHost && pass === undefined) return reply({ prompt: 'create' })
+        if (publicHost && tables.size >= 100)
+          return reply({ error: '房间数量已达上限，请稍后重试' })
         let key: string
         do {
           key = String(randomInt(100000, 1000000))
@@ -94,6 +163,8 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         table = {
           rules,
           seats: new Map(),
+          activeAt: Date.now(),
+          password: pass ? digest(key, pass) : undefined,
           view: {
             code: key,
             gameId,
@@ -123,6 +194,11 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         old?.disconnect(true)
         room.players.find((p) => p.id === id)!.online = true
       } else {
+        if (table.password) {
+          if (pass === undefined) return reply({ prompt: 'join' })
+          if (!timingSafeEqual(table.password, digest(room.code, pass)))
+            return reply({ error: '房间口令不正确' })
+        }
         if (room.phase !== 'waiting') return reply({ error: '本局已开始，请等房主返回准备室' })
         if (room.players.length >= rules.max) return reply({ error: '房间已满' })
         if (room.players.some((p) => p.name === name))
@@ -132,6 +208,7 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         table.seats.set(id, seat)
         room.players.push({ name, avatar: profile.avatar, id, ready: false, online: true })
       }
+      table.activeAt = Date.now()
       membership = { table, id }
       socket.join(room.code)
       appoint(table)
@@ -145,6 +222,8 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
       const me = room.players.find((p) => p.id === id)!
       const { type, data } = req
       const reject = (error = '当前无法执行此操作') => reply({ error })
+      if (publicHost && type !== 'input' && type !== 'leave' && !controls())
+        return reject('操作过于频繁')
       if (type === 'leave') {
         membership = undefined
         socket.leave(room.code)
@@ -152,7 +231,10 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         return reply({})
       }
       if (type === 'input') {
-        if (room.phase === 'playing' && !room.paused) table.match?.input(id, data)
+        if (room.phase === 'playing' && !room.paused) {
+          table.activeAt = Date.now()
+          table.match?.input(id, data)
+        }
         return reply({})
       }
       if (type === 'ready' && room.phase === 'waiting') me.ready = Boolean(data)
@@ -181,6 +263,7 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
         table.match = undefined
         room.state = null
       } else return reject()
+      table.activeAt = Date.now()
       reply({})
       broadcast(table)
     })
@@ -198,11 +281,27 @@ export function attachRooms(http: HttpServer, registry: Map<string, GameRules>, 
       broadcast(table)
     })
   })
+  let cleanup = 0
   let last = performance.now()
   const interval = setInterval(() => {
     const now = performance.now()
     const dt = Math.min(now - last, 200)
     last = now
+    if (publicHost && now >= cleanup) {
+      cleanup = now + 1000
+      const time = Date.now()
+      let online = 0
+      for (const [ip, item] of clients) if (item.until < time) clients.delete(ip)
+      for (const [code, table] of tables) {
+        if (time - table.activeAt > (publicHost.idleMs ?? 1800000)) {
+          tables.delete(code)
+          io.to(code).emit('expired')
+          io.in(code).disconnectSockets(true)
+        } else for (const seat of table.seats.values()) if (seat.socket) online++
+      }
+      publicHost.stats.rooms = tables.size
+      publicHost.stats.online = online
+    }
     for (const table of tables.values()) {
       for (const [id, seat] of table.seats)
         if (!seat.socket && seat.expires <= Date.now()) drop(table, id)

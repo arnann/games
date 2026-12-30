@@ -1,3 +1,4 @@
+import { askRoomPassword } from './password'
 import { io } from 'socket.io-client'
 import type { Command, Entrance, Reply, Room, Ticket } from './protocol'
 
@@ -15,7 +16,13 @@ export function roomClient<State>(
   let ticket: Ticket | undefined
   let login: Entrance | undefined
   let connected = false
+  let dialog: HTMLDialogElement | undefined
+  function dismiss() {
+    dialog?.remove()
+    dialog = undefined
+  }
   function forget() {
+    dismiss()
     ticket = undefined
     connected = false
     login = undefined
@@ -32,33 +39,47 @@ export function roomClient<State>(
     forget()
     events.error(message)
   }
-  socket.on('connect', () => {
+  function requestSeat(passphrase?: string) {
     if (!login) return
-    socket.timeout(5000).emit('enter', login, (err: Error | null, res: Reply) => {
-      if (!login) return
-      if (err || !res?.ticket) return fail(res?.error ?? '连接超时，请重试')
-      ticket = res.ticket
-      connected = true
-      login = { ...login, code: ticket.code, resume: ticket.token }
-      try {
-        sessionStorage.setItem(key, JSON.stringify(login))
-      } catch {
-        /* unavailable */
-      }
-      events.status('')
-    })
-  })
+    socket
+      .timeout(5000)
+      .emit('enter', { ...login, passphrase }, (err: Error | null, res: Reply) => {
+        if (!login) return
+        if (!err && res?.prompt) {
+          dismiss()
+          dialog = askRoomPassword(res.prompt, (value) => {
+            dismiss()
+            if (value === null) forget()
+            else requestSeat(value)
+          })
+          return
+        }
+        if (err || !res?.ticket) return fail(res?.error ?? '连接超时，请重试')
+        ticket = res.ticket
+        connected = true
+        login = { ...login, code: ticket.code, resume: ticket.token }
+        try {
+          sessionStorage.setItem(key, JSON.stringify(login))
+        } catch {
+          /* unavailable */
+        }
+        events.status('')
+      })
+  }
+  socket.on('connect', () => requestSeat())
+  socket.on('expired', () => fail('房间长时间无操作，已关闭'))
   socket.on('room', (room: Room<State>) => {
     if (ticket && room.code === ticket.code) events.room(room, ticket.id)
   })
   socket.on('disconnect', (reason) => {
+    dismiss()
     connected = false
     if (!login) return
     if (reason === 'io server disconnect') return fail('此座位已在其他页面恢复')
     events.status('连接中断，正在重连…')
   })
   socket.on('connect_error', () => {
-    if (!ticket) fail('无法连接房间服务，请使用 pnpm lan 启动联机服务')
+    if (!ticket) fail('无法连接房间服务，请检查网络与服务状态')
     else events.status('正在尝试重连…')
   })
   function enter(request: Omit<Entrance, 'gameId'>) {
@@ -91,6 +112,7 @@ export function roomClient<State>(
       else forget()
     },
     dispose() {
+      dismiss()
       login = undefined
       socket.removeAllListeners()
       socket.disconnect()

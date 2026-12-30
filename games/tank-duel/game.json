@@ -1,0 +1,16 @@
+{
+  "id": "tank-duel",
+  "name": "坦克对决",
+  "description": "在随机战场借墙反弹，争夺特殊弹药，2–6 人坦克自由混战！",
+  "version": "1.1.0",
+  "category": "action",
+  "tags": ["坦克", "射击", "反弹", "双人", "多人", "混战", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 6,
+  "status": "released",
+  "createdAt": "2026-12-29"
+}

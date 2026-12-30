@@ -1,0 +1,16 @@
+{$GAME_DOMAIN} {
+    encode gzip
+    basic_auth bcrypt {
+        player {$SITE_HASH}
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy same-origin
+        X-Frame-Options SAMEORIGIN
+        -Server
+    }
+    reverse_proxy hub:3030 {
+        header_up -Authorization
+        header_up X-Real-IP {remote_host}
+    }
+}

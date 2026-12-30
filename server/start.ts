@@ -7,6 +7,15 @@ import sirv from 'sirv'
 import { attachGames } from './index'
 
 const lan = process.argv.includes('--lan')
+const deployment = process.argv.includes('--public')
+const origin = process.env.PUBLIC_ORIGIN
+if (
+  deployment &&
+  (lan || !origin || !origin.startsWith('https://') || new URL(origin).origin !== origin)
+) {
+  throw Error('公网容器必须配置有效的 HTTPS PUBLIC_ORIGIN')
+}
+const stats = { rooms: 0, online: 0 }
 const port = Number(process.env.PORT || (lan ? 3030 : 4173))
 const addresses = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
   (entries ?? [])
@@ -18,10 +27,12 @@ const addresses = Object.entries(networkInterfaces()).flatMap(([name, entries]) 
     )
     .map((e) => ({ name, host: e.address })),
 )
-const host = lan
-  ? process.env.GAMES_HOST ||
-    addresses.find((a) => !/virtual|vpn|vethernet|vnic|vmware|vbox/i.test(a.name))?.host
-  : '127.0.0.1'
+const host = deployment
+  ? '0.0.0.0'
+  : lan
+    ? process.env.GAMES_HOST ||
+      addresses.find((a) => !/virtual|vpn|vethernet|vnic|vmware|vbox/i.test(a.name))?.host
+    : '127.0.0.1'
 if (!host) throw new Error('未找到局域网网卡，请将 GAMES_HOST 设为本机局域网 IPv4 地址。')
 const url = `http://${host}:${port}/`
 let serve: ReturnType<typeof sirv> | undefined
@@ -31,6 +42,12 @@ const app = createServer((req, res) => {
     return
   }
   res.setHeader('X-Games-Hub', '1')
+  if (req.url === '/healthz') return res.writeHead(200).end('ok')
+  if (deployment && req.url === '/api/stats') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    res.end(JSON.stringify(stats))
+    return
+  }
   serve(req, res)
 })
 
@@ -40,7 +57,7 @@ async function start() {
   try {
     await once(app, 'listening')
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
+    if (deployment || (error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
     const response = await fetch(url, {
       method: 'HEAD',
       redirect: 'error',
@@ -59,9 +76,15 @@ async function start() {
 
   if (lan) execFileSync(process.execPath, ['scripts/run.mjs', 'build'], { stdio: 'inherit' })
   const files = sirv('dist', { single: false })
-  await attachGames(app, JSON.parse(readFileSync('dist/catalog.json', 'utf8')))
+  await attachGames(
+    app,
+    JSON.parse(readFileSync('dist/catalog.json', 'utf8')),
+    deployment ? { origin: origin!, stats } : undefined,
+  )
   serve = files
-  console.log(`${lan ? '局域网游戏大厅' : '本地预览'}   ${url}   按 Ctrl+C 停止`)
+  console.log(
+    `${deployment ? '容器内游戏大厅' : lan ? '局域网游戏大厅' : '本地预览'}   ${url}   按 Ctrl+C 停止`,
+  )
   if (lan) console.log('仅在可信局域网使用。可设置 GAMES_HOST 和 PORT 选择网卡和端口。')
 }
 

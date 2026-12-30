@@ -1,0 +1,16 @@
+{
+  "id": "artillery-war",
+  "name": "弹道战争",
+  "description": "2–4 人轮流开炮，看风向，调角度，把对手脚下的山轰成深坑！",
+  "version": "1.1.0",
+  "category": "strategy",
+  "tags": ["炮战", "回合制", "物理", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 4,
+  "status": "released",
+  "createdAt": "2026-12-29"
+}

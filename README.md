@@ -61,6 +61,10 @@ pnpm dev:game star-catcher
 
 服务只绑定一张网卡。多网卡机器可以先在 PowerShell 设置 `$env:GAMES_HOST = '192.168.1.20'`，请将示例换成本机实际局域网 IPv4。端口可用 `$env:PORT = '3031'` 调整。仅在可信且允许设备互访的局域网中使用。详见 [多人服务接入说明](docs/multiplayer.md)。
 
+## 通过公网与朋友联机
+
+在已配置域名、Docker 和 Compose 的 Linux 服务器上，从项目根目录执行 `sh deploy/start.sh`。首次按提示输入域名并设置站点密码。Caddy 提供 HTTPS 和 WebSocket 代理，所有已发布游戏共用同一个网址。账号为 `player`，房主还可以单独设置房间口令。详见[公网部署与更新](docs/deployment.md)。
+
 ## 发布
 
 把准备上线的游戏设为 `released`。运行 `pnpm check`、`pnpm build` 和 `pnpm preview` 核对结果。发布整个站点时上传刚刚全量构建的 `dist/`，避免夹带之前单独构建的测试游戏。仅发布单款游戏时可独立托管它的产物目录。

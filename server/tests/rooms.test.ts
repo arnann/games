@@ -5,6 +5,8 @@ import { once } from 'node:events'
 import { io, type Socket } from 'socket.io-client'
 import { attachRooms } from '../rooms'
 import type { GameRules, Entrance, Room, Request, Reply } from '../../shared/multiplayer/protocol'
+import tankRules from '../../games/tank-duel/server/index'
+import artilleryRules from '../../games/artillery-war/server/index'
 import rules from '../../games/office-battle/server/index'
 import drawRules from '../../games/draw-guess/server/index'
 import type { Round } from '../../games/draw-guess/shared/types'
@@ -19,6 +21,8 @@ async function service<State = Battle>(t: TestContext, grace = 30000) {
       ['draw-guess', drawRules],
       [gameId, rules],
       ['second', rules],
+      ['tank-duel', tankRules],
+      ['artillery-war', artilleryRules],
     ]),
     grace,
   )
@@ -169,3 +173,38 @@ test('三端联机时只给画手发题，猜中不泄题，重连补全笔迹',
   assert.equal(revealed.state?.answer, choices[0])
   assert.equal(revealed.state?.players[0].score, 10)
 })
+
+for (const [game, count] of [
+  ['tank-duel', 6],
+  ['artillery-war', 4],
+] as const) {
+  test(game + ' 满员入房、重连、掉线回收、结算和同房重开', async (t) => {
+    const enter = await service<{ winner: string }>(t, 1200)
+    const host = await enter('房主', undefined, undefined, game)
+    const { code, id } = host.ticket!
+    const guests = await Promise.all(
+      Array.from({ length: count - 1 }, (_, i) => enter('玩家' + i, code, undefined, game)),
+    )
+    assert.ok((await enter('多余', code, undefined, game)).error)
+    await Promise.all(guests.map((g) => g.send('ready', true)))
+    await host.send('start')
+    await host.waitFor((r) => r.phase === 'playing')
+    const one = guests[0]
+    one.socket.disconnect()
+    const back = await enter('玩家0', code, one.ticket!.token, game)
+    assert.equal(back.ticket?.id, one.ticket?.id)
+    const dropped = guests.pop()!
+    dropped.socket.disconnect()
+    await back.waitFor((r) => r.players.length === count - 1 && r.phase === 'playing')
+    for (const g of guests.slice(1)) await g.send('leave')
+    // Finish on a normal timeout/exit, then verify the host can prepare a new match.
+    await back.send('leave')
+    const end = await host.waitFor((r) => r.phase === 'finished')
+    assert.equal(end.state?.winner, id)
+    await host.send('reset')
+    const again = await enter('玩家0', code, undefined, game)
+    await again.send('ready', true)
+    await host.send('start')
+    await again.waitFor((r) => r.phase === 'playing' && r.players.length === 2)
+  })
+}

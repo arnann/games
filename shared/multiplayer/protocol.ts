@@ -10,11 +10,17 @@ export type Room<State> = {
   paused: boolean
   gameId: string
 }
-export type Entrance = { gameId: string; profile: Profile; code?: string; resume?: string }
+export type Entrance = {
+  gameId: string
+  profile: Profile
+  code?: string
+  resume?: string
+  passphrase?: string
+}
 export type Ticket = { code: string; id: string; token: string }
 export type Command = 'ready' | 'start' | 'pause' | 'settings' | 'reset' | 'input' | 'leave'
 export type Request = { type: Command; data?: unknown }
-export type Reply = { error?: string; ticket?: Ticket }
+export type Reply = { error?: string; ticket?: Ticket; prompt?: 'create' | 'join' }
 export interface Match<State = unknown> {
   state: State
   /** 按座位发送独立视图。首次连接或重连时 previous 为空，须返回完整快照。 */

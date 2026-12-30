@@ -1,0 +1,12 @@
+.tank-duel {
+  --space: 139px;
+  --poster: url('../cover.webp');
+  --base: #0b202c;
+  --glow: #306463;
+  --stroke: #092533;
+  --accent: #ffca47;
+  --link: #007165;
+}
+:root[data-theme='dark'] .tank-duel {
+  --link: #77ebcd;
+}
