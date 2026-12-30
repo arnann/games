@@ -1,0 +1,435 @@
+.doudizhu {
+  --poster: url('../cover.webp');
+  --base: #071f25;
+  --glow: #176456;
+  --accent: #ffce69;
+  --stroke: #392418;
+  --link: #14644f;
+  --space: 76px;
+}
+:root[data-theme='dark'] .doudizhu {
+  --link: #81ead1;
+}
+.doudizhu .poster {
+  aspect-ratio: 16/9;
+}
+.doudizhu .instructions {
+  font-size: 14px;
+}
+.doudizhu .match {
+  width: min(1120px, 100%);
+}
+.doudizhu .game-area {
+  border-radius: 26px;
+  box-shadow: 0 18px 54px #020f14a1;
+}
+.felt {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 5px solid #754124;
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 40%, #17826b, #0b594f 60%, #093934);
+  box-shadow:
+    inset 0 0 0 2px #efbb72,
+    inset 0 0 0 7px #573020,
+    inset 0 0 0 10px #b17a44,
+    inset 0 0 75px #062323;
+  padding: clamp(16px, 3vh, 26px) 3.2% 16px;
+  color: #fff9de;
+  user-select: none;
+}
+.felt:before {
+  content: '';
+  position: absolute;
+  inset: 24px;
+  z-index: -1;
+  opacity: 0.24;
+  background: radial-gradient(circle, #b5ceb14d 1px, transparent 1px) 0 0/7px 7px;
+  border: 1px dashed #fbd688;
+  border-radius: 48%;
+}
+.felt:after {
+  content: '♠';
+  position: absolute;
+  z-index: -1;
+  top: 34%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font: 310px/1 Georgia;
+  color: #092f2926;
+}
+.topline,
+.rivals,
+.opponent,
+.clockline,
+.actions,
+.hand,
+.played,
+.bottom-cards,
+.identity,
+.stake,
+.settled div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.topline,
+.rivals,
+.settled div {
+  justify-content: space-between;
+}
+.topline {
+  position: relative;
+  height: 50px;
+}
+.stake,
+.auto,
+.clockline {
+  border-radius: 28px;
+  background: #062e2bc4;
+  border: 1px solid #8bc4ad50;
+  gap: 12px;
+  font-size: 14px;
+  padding: 7px 16px;
+}
+.stake b,
+.details strong,
+.summary,
+.positive {
+  color: #ffdc82;
+}
+.stake span + span {
+  border-left: 1px solid #68ac9877;
+  padding-left: 12px;
+}
+.bottom-cards {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 5px;
+  --w: 38px;
+}
+.rivals {
+  position: absolute;
+  left: 3.2%;
+  right: 3.2%;
+  top: clamp(84px, 13vh, 116px);
+  pointer-events: none;
+}
+.opponent {
+  background: linear-gradient(115deg, #092b2e, #0a423a);
+  border: 2px solid #8fd7bf56;
+  padding: 10px 15px 10px 6px;
+  gap: 6px;
+  min-width: 17%;
+  max-width: 22%;
+  border-radius: 16px;
+  box-shadow: 0 5px 10px #002b2733;
+}
+.opponent:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+  padding: 10px 6px 10px 15px;
+}
+.opponent.active {
+  border-color: #ffce69;
+  box-shadow: 0 0 18px #ffda7547;
+}
+.opponent img {
+  width: clamp(54px, 6vw, 80px);
+}
+.details {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.details b,
+.move-label,
+.identity b,
+.clockline b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details small,
+.identity small,
+.trick > span {
+  color: #c6eddc;
+}
+.details strong {
+  font-size: 15px;
+}
+.trick {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  height: clamp(134px, 24vh, 205px);
+  width: 54%;
+  margin: auto;
+  --w: clamp(43px, 4.7vw, 59px);
+}
+.trick > strong {
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: 3px;
+  color: #ffe1a1;
+  text-shadow: 0 3px 0 #05373070;
+}
+.move-label {
+  color: #fff0c7;
+  max-width: 100%;
+}
+.played,
+.hand {
+  width: 100%;
+  margin: auto;
+  align-items: flex-start;
+}
+.played {
+  margin: 0;
+}
+.played:has(.paper-card:nth-child(17)) {
+  --w: clamp(31px, 4vw, 48px);
+}
+.paper-card {
+  display: block;
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 1.42);
+  background: linear-gradient(130deg, #fff, #fff7e4);
+  color: #1b2940;
+  font:
+    700 calc(var(--w) * 0.32)/1 Arial,
+    sans-serif;
+  position: relative;
+  border-radius: calc(var(--w) * 0.1);
+  box-shadow:
+    inset 0 0 0 1px #52381b35,
+    0 3px 5px #071a2066;
+  text-align: left;
+}
+.paper-card.red {
+  color: #d33634;
+}
+.paper-card.back {
+  color: #ffe4a6;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: repeating-linear-gradient(45deg, #993533, #993533 3px, #aa3d37 3px, #aa3d37 6px);
+  border: 2px solid #fff2cb;
+  outline: 1px solid #e9b788;
+  outline-offset: -5px;
+}
+.corner,
+.joker {
+  display: grid;
+  justify-items: center;
+  position: absolute;
+  left: 6%;
+  top: 6%;
+  gap: 2px;
+}
+.joker {
+  font:
+    900 calc(var(--w) * 0.26)/1.1 'Microsoft YaHei',
+    sans-serif;
+}
+.pip {
+  position: absolute;
+  bottom: 5%;
+  right: 8%;
+  font: calc(var(--w) * 0.65)/1 Georgia;
+  opacity: 0.9;
+}
+.played .paper-card:not(:last-child) {
+  margin-right: min(0px, calc((100% - var(--w) * var(--n)) / (var(--n) - 1)));
+}
+.clockline {
+  width: fit-content;
+  max-width: 96%;
+  margin: 0 auto 10px;
+  padding: 5px 15px 5px 6px;
+  color: #bbe7d6;
+  min-height: 40px;
+}
+.clockline b {
+  color: #fff;
+  font-size: 16px;
+}
+.clockline.mine b {
+  color: #ffe293;
+}
+.timer {
+  width: 29px;
+  height: 29px;
+  flex: none;
+  text-align: center;
+  border-radius: 50%;
+  background: #ffe096;
+  color: #342116;
+  font: bold 17px/29px Arial;
+}
+.timer.urgent {
+  background: #ff785e;
+  color: white;
+}
+.actions {
+  gap: 10px;
+}
+.actions button {
+  border-radius: 12px;
+  min-width: clamp(80px, 9vw, 120px);
+  border: 1px solid #85c7af;
+  background: linear-gradient(#267763, #155446);
+  box-shadow: 0 3px 0 #07362d;
+  padding: 9px 14px;
+  font-size: 17px;
+}
+.actions .gold {
+  background: linear-gradient(#ffeb9b, #ffc05c);
+  border-color: #fff0ae;
+  color: #522808;
+  box-shadow: 0 3px 0 #ae572d;
+}
+.actions button:disabled {
+  opacity: 0.5;
+}
+.hand {
+  --w: clamp(62px, 7.8vw, 96px);
+  padding-top: 34px;
+  min-height: calc(var(--w) * 1.42 + 34px);
+}
+.hand button {
+  display: block;
+  flex: 0 1 var(--w);
+  width: var(--w);
+  padding: 0;
+  border: 0;
+  background: none;
+  position: relative;
+  opacity: 1;
+  text-align: left;
+}
+.hand button:last-child {
+  flex-shrink: 0;
+}
+.hand button:hover:enabled {
+  transform: translateY(-5px);
+}
+.hand button[aria-pressed='true'],
+.hand button[aria-pressed='true']:hover {
+  transform: translateY(-20px);
+}
+.hand button[aria-pressed='true'] .paper-card {
+  background: #ffecaa;
+  box-shadow:
+    inset 0 0 0 2px #ffb337,
+    0 4px 10px #10382caa;
+}
+.hand button:focus-visible {
+  outline: 3px solid #ffd95e;
+}
+.identity {
+  margin-top: 12px;
+  gap: 12px;
+  height: 28px;
+}
+.identity span {
+  background: #ffe19c;
+  color: #593615;
+  padding: 2px 10px;
+  border-radius: 24px;
+  font-weight: bold;
+  font-size: 14px;
+}
+.doudizhu .shade {
+  backdrop-filter: blur(5px);
+  z-index: 3;
+  overflow: auto;
+  border-radius: 24px;
+}
+.doudizhu .shade .card {
+  width: min(470px, 100%);
+  background: #112e31;
+  border: 1px solid #ffda8b91;
+  gap: 9px;
+}
+.doudizhu .shade h2 {
+  color: #ffdf9b;
+}
+.final-hand,
+.settled small {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: #c6ddd8;
+}
+.settled {
+  border-top: 1px solid #ffffff26;
+  padding-top: 6px;
+  text-align: left;
+}
+.settled strong {
+  color: #ff9585;
+}
+.settled .positive {
+  color: #ffdf9b;
+}
+@media (max-height: 650px) {
+  .trick {
+    height: 126px;
+    --w: 48px;
+  }
+  .hand {
+    --w: 74px;
+  }
+  .felt {
+    padding-block: 14px;
+  }
+  .rivals {
+    top: 76px;
+  }
+  .identity {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 850px) {
+  .opponent,
+  .opponent:last-child {
+    min-width: 20%;
+    padding: 6px;
+  }
+  .opponent img {
+    width: 35%;
+  }
+  .details b,
+  .details strong,
+  .details small,
+  .clockline,
+  .trick > span {
+    font-size: 12px;
+  }
+  .stake {
+    padding: 6px;
+    gap: 4px;
+  }
+  .trick {
+    --w: 37px;
+  }
+  .hand {
+    --w: clamp(40px, 7.2vw, 60px);
+  }
+  .actions button {
+    min-width: 0;
+    padding: 9px 14px;
+  }
+  .rivals {
+    top: 94px;
+  }
+  .felt {
+    padding-inline: 16px;
+  }
+}
