@@ -1,0 +1,16 @@
+{
+  "id": "night-tavern",
+  "name": "骗子酒馆",
+  "description": "暗出 1–3 张牌，声称全是本轮点数。跟牌还是喊骗子？最后留在桌上的人赢。",
+  "version": "1.0.0",
+  "category": "strategy",
+  "tags": ["吹牛", "酒馆", "骗子", "心理战", "卡牌", "双人", "多人", "联机", "局域网", "单人练习"],
+  "engine": "vanilla",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 4,
+  "status": "released",
+  "createdAt": "2026-12-30"
+}
