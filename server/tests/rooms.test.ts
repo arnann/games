@@ -15,6 +15,7 @@ import poolRules from '../../games/pool-hall/server/index'
 import gomokuRules from '../../games/gomoku/server/index'
 import snakeRules from '../../games/snack-snake/server/index'
 import tankRules from '../../games/tank-duel/server/index'
+import hookRules from '../../games/hook-brawl/server/index'
 import artilleryRules from '../../games/artillery-war/server/index'
 import rules from '../../games/office-battle/server/index'
 import drawRules from '../../games/draw-guess/server/index'
@@ -33,6 +34,7 @@ async function service<State = Battle>(t: TestContext, grace = 30000) {
       [gameId, rules],
       ['second', rules],
       ['tank-duel', tankRules],
+      ['hook-brawl', hookRules],
       ['artillery-war', artilleryRules],
     ]),
     grace,
@@ -192,6 +194,7 @@ test('三端联机时只给画手发题，猜中不泄题，重连补全笔迹',
 
 for (const [game, count] of [
   ['tank-duel', 6],
+  ['hook-brawl', 8],
   ['artillery-war', 4],
 ] as const) {
   test(game + ' 满员入房、重连、掉线回收、结算和同房重开', async (t) => {
@@ -326,6 +329,7 @@ test('所有允许对局改名的游戏按玩家 ID 更新展示名', () => {
     [gomokuRules, 'seats'],
     [snakeRules, 'snakes'],
     [tankRules, 'tanks'],
+    [hookRules, 'players'],
     [artilleryRules, 'pilots'],
     [clash, 'seats'],
   ] as const) {

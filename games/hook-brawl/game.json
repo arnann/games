@@ -1,0 +1,16 @@
+{
+  "id": "hook-brawl",
+  "name": "钩子大乱斗",
+  "description": "瞄准、甩钩，把对手拖进漩涡！冲刺断绳，争当码头钩王。",
+  "version": "1.0.0",
+  "category": "action",
+  "tags": ["钩索", "海盗", "混战", "反应", "双人", "多人", "局域网", "联机", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 8,
+  "status": "released",
+  "createdAt": "2026-12-31"
+}

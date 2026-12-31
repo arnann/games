@@ -1,0 +1,135 @@
+.hook-brawl {
+  --poster: url('../cover.webp');
+  --base: #061c32;
+  --glow: #186778;
+  --accent: #ffcc53;
+  --stroke: #10223a;
+  --link: #006f7a;
+  --space: 136px;
+}
+:root[data-theme='dark'] .hook-brawl {
+  --link: #71eddc;
+}
+.hook-brawl .poster {
+  aspect-ratio: 16/9;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-color: var(--base);
+}
+.hook-brawl .crew {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  gap: 6px;
+}
+.crew select {
+  padding: 7px;
+}
+.seats ~ .crew {
+  display: none;
+}
+.hook-brawl.playing {
+  background: radial-gradient(ellipse at center, #143c54, #081a2e);
+}
+.hook-brawl .match {
+  min-width: min(730px, 100%);
+}
+.rank-strip {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.rank-strip > div {
+  background: #0b192b;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  border-bottom: 3px solid var(--team);
+  flex: 1;
+  min-width: 0;
+  padding: 5px 8px;
+  font-size: clamp(12px, 1.07vw, 16px);
+  gap: 5px;
+  justify-content: space-between;
+}
+.rank-strip .me {
+  background: #284558;
+  box-shadow: inset 0 0 0 1px var(--team);
+}
+.rank-strip b,
+.board-row b {
+  color: var(--team);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rank-strip strong {
+  white-space: nowrap;
+}
+.rank-strip .gone {
+  opacity: 0.5;
+}
+.dock {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 7px;
+  font-size: clamp(12px, 1vw, 15px);
+}
+.dock b {
+  min-width: 132px;
+  text-align: center;
+  padding: 6px;
+  border-radius: 6px;
+  background:
+    linear-gradient(#65e6cd, #65e6cd) left bottom/var(--progress) 3px no-repeat,
+    #183047;
+  font-variant-numeric: tabular-nums;
+}
+.dock b + b {
+  background-image: linear-gradient(#ffc64a, #ffc64a);
+}
+.dock button {
+  font-size: 13px;
+  padding: 5px 10px;
+  border-radius: 7px;
+}
+.hook-brawl .shade .card {
+  max-height: 100%;
+  overflow: auto;
+  justify-content: safe center;
+  gap: 8px;
+  width: min(410px, 95%);
+}
+.board-row {
+  display: grid;
+  grid-template-columns: 2.3fr repeat(3, 1fr);
+  font-size: 14px;
+  align-items: center;
+  gap: 6px;
+}
+.board-row b {
+  text-align: left;
+}
+.board-row strong {
+  color: #ffcf56;
+}
+.hook-brawl .shade h2 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  .dock {
+    gap: 6px;
+  }
+  .dock span:nth-of-type(2) {
+    display: none;
+  }
+  .rank-strip > div {
+    padding: 4px;
+  }
+  .hook-brawl .shade .card {
+    padding: 13px;
+  }
+}
