@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Tavern, rank, matches, mustCall } from '../shared/rules'
 const players = ['甲', '乙', '丙', '丁'].map((id) => ({ id, name: id }))
-function table(count = 2) {
-  const game = new Tavern(players.slice(0, count))
+function table(count = 2, mode = 0) {
+  const game = new Tavern(players.slice(0, count), mode)
   const s = game.state
   const view = (i: number) => game.viewFor(s.seats[i].id).state
   const send = (type: string, cards: number[] = []) =>
@@ -43,14 +43,23 @@ test('跟牌后只能质疑最新一手，翻牌前仅本人能见暗牌', () =>
   assert.deepEqual(s.shown, recent)
   const loser = recent.every((c) => matches(c, s.target)) ? judge : second
   assert.equal(s.loser, loser)
-  assert.ok(s.seats[loser].out || s.seats[loser].sticks === 5)
-  game.step(4000)
+  assert.equal(s.stage, 'reveal')
+  assert.equal(view(loser).seats[loser].remaining, 6)
+  game.step(s.left)
+  assert.equal(s.stage, 'trigger')
+  game.step(s.left)
+  assert.equal(s.stage, 'spin')
+  game.step(s.left)
+  assert.equal(s.stage, 'result')
+  assert.ok(s.seats[loser].out || s.seats[loser].remaining === 5)
+  game.step(s.left)
   assert.equal(s.round, 2)
   assert.deepEqual(s.shown, [])
   assert.ok(!s.seats[s.turn].out)
   assert.ok(s.seats.every((p) => p.count === (p.out ? 0 : 5)))
 })
-test('不可越权、伪造牌、重放、超张数、首手质疑；只剩一家必须质疑', () => {
+test('不可越权、伪造牌、重放、超张数、首手质疑；只剩一家必须质疑', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const { s, view, game, send } = table()
   const first = s.turn,
     other = 1 - first,
@@ -69,11 +78,97 @@ test('不可越权、伪造牌、重放、超张数、首手质疑；只剩一�
   assert.ok(mustCall(s))
   send('play', view(other).hand.slice(0, 1))
   assert.equal(s.turn, other)
-  s.seats.forEach((p) => (p.sticks = 1))
   send('call')
+  for (let i = 0; i < 3; i++) game.step(s.left)
   assert.ok(s.seats[s.loser].out)
-  game.step(4000)
+  game.step(s.left)
   assert.equal(s.winner, s.seats.find((p) => !p.out)!.id)
+})
+test('同轮跟牌不补牌，只有输家能扣扳机，重复输入和重连不会重复判定', (t) => {
+  const random = t.mock.method(Math, 'random', () => 0.9)
+  const { s, game, view, send } = table()
+  const first = s.turn,
+    other = 1 - first
+  send('play', view(first).hand.slice(0, 2))
+  send('play', view(other).hand.slice(0, 1))
+  assert.equal(view(first).hand.length, 3)
+  assert.equal(view(other).hand.length, 4)
+  send('call')
+  const loser = s.loser
+  const trigger = () => ({ type: 'trigger', revision: s.revision })
+  const early = trigger()
+  game.input(s.seats[loser].id, early)
+  game.step(s.left)
+  const valid = trigger()
+  game.input(s.seats[1 - loser].id, valid)
+  game.input(s.seats[loser].id, early)
+  assert.equal(s.stage, 'trigger')
+
+  const calls = random.mock.callCount()
+  game.input(s.seats[loser].id, valid)
+  game.input(s.seats[loser].id, valid)
+  assert.equal(view(first).stage, 'spin')
+  assert.equal(view(other).previous, null)
+  game.step(s.left - 1)
+  assert.equal(random.mock.callCount(), calls)
+  game.step(1)
+  game.input(s.seats[loser].id, trigger())
+  assert.equal(random.mock.callCount(), calls)
+  assert.equal(view(other).previous?.risk, 6)
+  assert.equal(view(first).seats[loser].remaining, 5)
+  assert.equal(s.seats[1 - loser].remaining, 6)
+  game.step(s.left)
+  assert.equal(s.round, 2)
+  assert.equal(s.turn, loser)
+  assert.equal(view(loser).hand.length, 5)
+  assert.equal(s.seats[loser].remaining, 5)
+})
+test('续牌保留点数和余牌，清空声明，最后一家质疑后才重发', (t) => {
+  t.mock.method(Math, 'random', () => 0.95)
+  const { s, game, view, send } = table(2, 3)
+  const target = s.target
+  const settle = () => {
+    send('call')
+    for (let i = 0; i < 4; i++) game.step(s.left)
+  }
+  send('play', view(s.turn).hand.slice(0, 2))
+  const hands = s.seats.map((_, i) => view(i).hand)
+  settle()
+  assert.equal(s.round, 1)
+  assert.equal(s.target, target)
+  assert.equal(s.last, -1)
+  assert.deepEqual(
+    s.seats.map((_, i) => view(i).hand),
+    hands,
+  )
+  assert.equal(s.previous?.redealt, false)
+  assert.equal(s.previous?.risk, 3)
+  assert.equal(s.seats[s.previous!.loser].remaining, 2)
+  while (!mustCall(s)) send('play', view(s.turn).hand.slice(0, 3))
+  settle()
+  assert.equal(s.round, 2)
+  assert.ok(s.previous?.redealt)
+  assert.ok(s.seats.every((p) => p.count === 5))
+})
+test('质疑真牌由质疑者承担，假牌由出牌者承担，续牌跳过已淘汰席位', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  for (const lie of [true, false]) {
+    const { s, game, view, send } = table(3, 2)
+    const first = s.turn
+    const card = view(first).hand.find((c) => c < 18)!
+    s.target = (rank(card) + Number(lie)) % 3
+    send('play', [card])
+    const caller = s.turn
+    send('call')
+    assert.equal(s.loser, lie ? first : caller)
+    assert.equal(s.seats[caller].calls, Number(lie))
+    for (let i = 0; i < 4; i++) game.step(s.left)
+    const eliminated = s.previous!.loser
+    assert.equal(s.seats[eliminated].out, true)
+    assert.equal(view(eliminated).hand.length, 0)
+    assert.equal(s.turn, (eliminated + 1) % 3)
+    assert.equal(s.round, 1)
+  }
 })
 test('跳过空手玩家，托管和超时可完成双人到四人整局', () => {
   const { s, send, view } = table(3)
@@ -86,5 +181,50 @@ test('跳过空手玩家，托管和超时可完成双人到四人整局', () =>
     for (let i = 0; i < 300 && !game.finished(); i++) game.step(20000)
     assert.ok(game.finished())
     assert.equal(game.state.seats.filter((p) => !p.out).length, 1)
+  }
+})
+test('每席开局固定一发，连续空膛后按原弹位淘汰，重发不会重新装填', (t) => {
+  // 第一位第六膛，第二位第一膛。之后洗牌随机数固定为 0。
+  const rng = t.mock.method(Math, 'random', () => 0)
+  rng.mock.mockImplementationOnce(() => 0.999)
+  const { s, game, view, send } = table()
+  for (let n = 1; n <= 6; n++) {
+    assert.equal(s.round, n)
+    assert.equal(s.turn, 0)
+    assert.equal(view(0).hand.length, 5)
+    assert.equal(s.seats[0].remaining, 7 - n)
+    assert.equal(s.seats[1].remaining, 6)
+    assert.ok(!('loaded' in view(0)) && !('loaded' in view(1)))
+    const offSuit = view(0).hand.find((c) => !matches(c, 1))!
+    s.target = 1
+    send('play', [offSuit])
+    send('call')
+    for (let i = 0; i < 4; i++) game.step(s.left)
+    assert.equal(s.seats[0].out, n === 6)
+  }
+  assert.equal(s.winner, players[1].id)
+})
+test('双人最后一手后自动质疑，桌上其他玩家不再补牌', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  const { s, game, view, send } = table()
+  for (const n of [3, 1, 2]) send('play', view(s.turn).hand.slice(0, n))
+  assert.equal(s.left, 1600)
+  game.step(1600)
+  assert.equal(s.stage, 'reveal')
+  assert.deepEqual(
+    s.seats.map((p) => p.count),
+    [0, 4],
+  )
+  for (let i = 0; i < 4; i++) game.step(s.left)
+  assert.ok(game.finished())
+  assert.equal(s.round, 1)
+})
+test('单人练习可选二到四人桌，只有本人可操作自己的席位', () => {
+  for (const n of [2, 3, 4]) {
+    const game = new Tavern(players.slice(0, 1), 0, n)
+    assert.equal(game.state.seats.length, n)
+    assert.equal(game.state.seats.filter((p) => p.bot).length, n - 1)
+    for (let i = 0; i < 750 && !game.finished(); i++) game.step(20000)
+    assert.ok(game.finished())
   }
 })

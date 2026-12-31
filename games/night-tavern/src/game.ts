@@ -1,4 +1,4 @@
 import { Tavern } from '../shared/rules'
-export function practice(name: string, setting: number) {
-  return new Tavern([{ id: 'local', name }], setting)
+export function practice(name: string, setting: number, size: number) {
+  return new Tavern([{ id: 'local', name }], setting, size)
 }

@@ -1,10 +1,16 @@
 import type { Match } from '../../../shared/multiplayer/protocol'
-export const settings = ['经典 · 每人 6 支签', '快局 · 每人 3 支签']
+export const settings = [
+  '经典 · 6 膛',
+  '快局 · 3 膛（变体）',
+  '续牌 · 6 膛（变体）',
+  '续牌快局 · 3 膛（变体）',
+]
+export const spinMs = 1100
 export const faces = ['A', 'K', 'Q', '小王', '大王']
 export const rank = (id: number) => (id < 18 ? Math.floor(id / 6) : id - 15)
 export const matches = (id: number, target: number) => id >= 18 || rank(id) === target
 type Player = { id: string; name: string }
-type Seat = Player & { bot: boolean; out: boolean; count: number; sticks: number; calls: number }
+type Seat = Player & { bot: boolean; out: boolean; count: number; remaining: number; calls: number }
 export type State = {
   seats: Seat[]
   round: number
@@ -12,7 +18,10 @@ export type State = {
   revision: number
   left: number
   turn: number
-  stage: 'play' | 'reveal' | 'end'
+  stage: 'play' | 'reveal' | 'trigger' | 'spin' | 'result' | 'end'
+  mode: number
+  capacity: number
+  previous: { loser: number; risk: number; redealt: boolean } | null
   last: number
   count: number
   hand: number[]
@@ -21,7 +30,13 @@ export type State = {
   winner: string
   forfeit: boolean
 }
-type Action = { type: 'play' | 'call'; cards?: number[]; revision: number }
+type Action = { type: 'play' | 'call' | 'trigger'; cards?: number[]; revision: number }
+export function keepHand(mode: number) {
+  return mode >= 2
+}
+export function canContinue(s: State) {
+  return keepHand(s.mode) && s.seats.filter((p) => !p.out && p.count > 0).length >= 2
+}
 export function mustCall(s: State) {
   return s.last >= 0 && s.seats.filter((p) => !p.out && p.count > 0).length === 1
 }
@@ -37,20 +52,35 @@ export class Tavern implements Match<State> {
   state: State
   private hands: number[][] = []
   private hidden: number[] = []
+  // 每席的实弹位置仅由规则实例持有，绝不放进公开状态或座位快照。
+  private readonly loaded: number[]
   private elapsed = 0
-  constructor(players: Player[], setting = 0) {
-    const group = players.length === 1 ? [...players, { id: 'cpu', name: '黑猫掌柜' }] : players
+  constructor(players: Player[], setting = 0, practiceSize = 2) {
+    const capacity = setting % 2 ? 3 : 6
+    const group =
+      players.length === 1
+        ? [
+            ...players,
+            ...['黑猫掌柜', '夜枭先生', '铜帽老鸦']
+              .slice(0, practiceSize - 1)
+              .map((name, i) => ({ id: 'cpu' + i, name })),
+          ]
+        : players
+    this.loaded = group.map(() => 1 + Math.floor(Math.random() * capacity))
     const seats = group.map(({ id, name }, i) => ({
       id,
       name,
       bot: i >= players.length,
       out: false,
       count: 0,
-      sticks: setting === 1 ? 3 : 6,
+      remaining: capacity,
       calls: 0,
     }))
     this.state = {
       seats,
+      capacity,
+      mode: setting,
+      previous: null,
       round: 0,
       target: 0,
       revision: 0,
@@ -72,15 +102,19 @@ export class Tavern implements Match<State> {
       deck = shuffle()
     s.round++
     s.target = Math.floor(Math.random() * 3)
+    this.hands = s.seats.map((p) => {
+      p.count = p.out ? 0 : 5
+      return deck.splice(0, p.count).sort((a, b) => a - b)
+    })
+    this.open(first)
+  }
+  private open(first: number) {
+    const s = this.state
     s.loser = -1
     s.last = -1
     s.count = 0
     this.hidden = []
     s.shown = []
-    this.hands = s.seats.map((p) => {
-      p.count = p.out ? 0 : 5
-      return deck.splice(0, p.count).sort((a, b) => a - b)
-    })
     s.turn = first
     this.transition('play', 20000)
   }
@@ -125,9 +159,14 @@ export class Tavern implements Match<State> {
   input(id: string, data: unknown) {
     const s = this.state,
       a = data as Partial<Action> | null
-    const player = s.seats[s.turn]
-    if (!a || s.stage !== 'play' || a.revision !== s.revision || player.bot || player.id !== id)
+    if (!a || a.revision !== s.revision) return
+    if (s.stage === 'trigger') {
+      const loser = s.seats[s.loser]
+      if (a.type === 'trigger' && !loser.bot && loser.id === id) this.transition('spin', spinMs)
       return
+    }
+    const player = s.seats[s.turn]
+    if (s.stage !== 'play' || player.bot || player.id !== id) return
     if (a.type === 'call' && s.last >= 0) return this.call()
     const cards = a.cards
     if (
@@ -150,7 +189,8 @@ export class Tavern implements Match<State> {
     s.count = cards.length
     s.seats[s.turn].count -= cards.length
     s.turn = this.next(s.turn, true)
-    this.transition('play', 20000)
+    // 仅余一家有手牌时给出短暂读牌时间，然后自动质疑。
+    this.transition('play', mustCall(s) ? 1600 : 20000)
   }
   private call() {
     const s = this.state
@@ -158,11 +198,23 @@ export class Tavern implements Match<State> {
     const lie = this.hidden.some((c) => !matches(c, s.target))
     s.loser = lie ? s.last : s.turn
     if (lie) s.seats[s.turn].calls++
-    const loser = s.seats[s.loser]
-    // 每人独立一筒，仅有一支黑签。安全签抽完不放回。
-    if (Math.floor(Math.random() * loser.sticks) === 0) loser.out = true
-    else loser.sticks--
-    this.transition('reveal', 4000)
+    this.transition('reveal', 2100)
+  }
+  private resolveShot() {
+    const s = this.state,
+      loser = s.seats[s.loser]
+    const risk = loser.remaining
+    if (s.capacity - risk + 1 === this.loaded[s.loser]) {
+      loser.out = true
+      loser.count = 0
+      this.hands[s.loser] = []
+    } else loser.remaining--
+    s.previous = {
+      loser: s.loser,
+      risk,
+      redealt: !canContinue(s) && s.seats.filter((p) => !p.out).length > 1,
+    }
+    this.transition('result', 3400)
   }
   private advance() {
     const s = this.state,
@@ -170,6 +222,9 @@ export class Tavern implements Match<State> {
     if (alive.length === 1) {
       s.winner = alive[0].id
       this.transition('end', 0)
+    } else if (canContinue(s)) {
+      const loser = s.seats[s.loser]
+      this.open(!loser.out && loser.count ? s.loser : this.next(s.loser, true))
     } else this.deal(s.seats[s.loser].out ? this.next(s.loser, false) : s.loser)
   }
   private auto() {
@@ -190,8 +245,14 @@ export class Tavern implements Match<State> {
     const s = this.state
     this.elapsed += ms
     s.left = Math.max(0, s.left - ms)
-    if (s.stage === 'reveal') {
-      if (!s.left) this.advance()
-    } else if (!s.left || (s.seats[s.turn].bot && this.elapsed >= 1600)) this.auto()
+    if (s.stage === 'play') {
+      if (!s.left || (s.seats[s.turn].bot && this.elapsed >= 1600)) this.auto()
+    } else if (s.stage === 'trigger') {
+      if (!s.left || (s.seats[s.loser].bot && this.elapsed >= 1300)) this.transition('spin', spinMs)
+    } else if (!s.left) {
+      if (s.stage === 'reveal') this.transition('trigger', 7000)
+      else if (s.stage === 'spin') this.resolveShot()
+      else if (s.stage === 'result') this.advance()
+    }
   }
 }

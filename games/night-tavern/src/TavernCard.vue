@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { faces, rank } from '../shared/rules'
 defineProps<{ id: number }>()
+const suits = ['♠', '♥', '♣', '✦', '✦']
 </script>
 <template>
-  <span v-if="id < 0" class="card-back">
-    <svg viewBox="0 0 90 90" aria-hidden="true">
-      <path d="M15 29L18 8L35 21H55L72 8L75 29V51Q45 87 15 51Z" fill="#ffd998" />
-      <path d="M24 34L40 40L33 44L27 42ZM66 34L50 40L57 44L63 42ZM41 49H49L45 53Z" fill="#5a3278" />
+  <span class="back" v-if="id < 0"><i>✦</i></span>
+  <span v-else class="face" :class="['tone-' + rank(id), { wild: id >= 18 }]" aria-hidden="true">
+    <b>{{ faces[rank(id)] }}</b>
+    <svg v-if="id >= 18" viewBox="0 0 80 90">
+      <path d="M10 30L6 6 29 20H51L74 6 70 30V58Q40 93 10 58Z" fill="currentColor" />
+      <path d="M17 36L34 42 27 47 21 45ZM63 36L46 42 53 47 59 45ZM34 52H46L40 58Z" fill="#ffeba9" />
+      <path d="M40 22L44 29 40 36 36 29Z" fill="#ffe59a" />
     </svg>
-  </span>
-  <span v-else class="face" :class="'tone-' + rank(id)">
-    <span aria-hidden="true">{{ ['♠', '♥', '♣', '✦', '✦'][rank(id)] }}</span>
-    <strong>{{ faces[rank(id)] }}</strong>
-    <span aria-hidden="true">{{ ['♠', '♥', '♣', '✦', '✦'][rank(id)] }}</span>
+    <strong v-else>{{ suits[rank(id)] }}</strong>
+    <b>{{ faces[rank(id)] }}</b>
   </span>
 </template>
