@@ -74,8 +74,11 @@
   font-weight: 800;
   height: 37px;
 }
-.team.away {
+.team.blue {
   --jersey: #74d9ff;
+  background: linear-gradient(90deg, #0d2545, #105780aa);
+}
+.team.away {
   order: 2;
   flex-direction: row-reverse;
   background: linear-gradient(90deg, #0d2545, #105780aa);
@@ -175,6 +178,11 @@
   background: #ad4631;
   box-shadow: inset 0 0 0 1px #ffba76;
 }
+.court-actions button.live.power {
+  color: #25182b;
+  background: linear-gradient(#fff293, #ff943d);
+  box-shadow: 0 0 15px #ff943d80;
+}
 .court-actions .pressed {
   background: #ffd859;
   color: #152241;
@@ -212,6 +220,11 @@
   .badminton .match-head .mode {
     display: none;
   }
+  .court-actions button {
+    min-width: 0;
+    gap: 4px;
+    padding: 8px 3px;
+  }
   .court-actions {
     gap: 6px;
   }
@@ -225,7 +238,7 @@
     min-width: 0;
   }
 }
-@media (max-width: 540px) {
+@media (max-width: 580px) {
   .court-actions kbd {
     display: none;
   }

@@ -243,11 +243,11 @@ test('飞羽对决双端选赛制、发球、移动、重连、离场结算与�
   const { state } = await b.waitFor((r) => r.phase === 'playing')
   assert.equal(state?.goal, 11)
   const [server, receiver] = state?.server ? [b, a] : [a, b]
-  const cmd = { dx: 0, dz: 0, lunge: false, shot: 0, seq: state!.seq }
+  const cmd = { dx: 0, jump: false, lunge: false, shot: 0, seq: state!.seq }
   await server.send('input', cmd)
   const play = await receiver.waitFor((r) => r.state?.hits === 1)
-  await receiver.send('input', { ...cmd, seq: play.state!.seq, dz: 1, shot: null })
-  await a.waitFor((r) => !!r.state?.players.some((p) => p.steps > 0))
+  await receiver.send('input', { ...cmd, seq: play.state!.seq, dx: -1, jump: true, shot: null })
+  await a.waitFor((r) => !!r.state?.players.some((p) => p.steps > 0 && p.h > 0))
   await a.send('pause', true)
   await b.waitFor((r) => r.paused)
   b.socket.disconnect()

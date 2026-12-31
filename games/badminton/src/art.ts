@@ -1,13 +1,11 @@
 import { brushes } from '@shared/multiplayer/arena'
-import { length, width, net } from '../shared/rules'
+import { length, net } from '../shared/rules'
 type Pen = CanvasRenderingContext2D
 const ink = '#15284a',
   milk = '#fff6dc'
 export const jerseys = ['#ff6448', '#56cfff']
-export function project(x: number, z: number, h = 0) {
-  const k = 1 / (1 - z * 0.038)
-  return { x: 480 + x * 86 * k, y: 276 + (24.6 * z - 36 * h) * k, k }
-}
+export const floor = 432,
+  unit = 60
 function oval(c: Pen, x: number, y: number, w: number, h: number, col: string, stroke = 0) {
   c.beginPath()
   c.ellipse(x, y, w, h, 0, 0, Math.PI * 2)
@@ -65,7 +63,7 @@ function palm(c: Pen, x: number, y: number, k: number) {
   }
   c.restore()
 }
-export function scenery(c: Pen) {
+function scenery(c: Pen) {
   const { line, dot, box } = brushes(c)
   c.lineJoin = 'round'
   c.lineCap = 'round'
@@ -176,9 +174,6 @@ export function scenery(c: Pen) {
     poly(c, '#ff8567', x + 18, y, x + 18, y - 17, x + 30, y)
     poly(c, ink, x - 2, y + 2, x + 32, y + 2, x + 26, y + 7, x + 3, y + 7)
   }
-  palm(c, 2, 182, 1.15)
-  palm(c, 956, 202, -1.2)
-  palm(c, 64, 159, 0.69)
 }
 export function stadium() {
   const sheet = document.createElement('canvas')
@@ -186,145 +181,101 @@ export function stadium() {
   sheet.height = 1080
   const c = sheet.getContext('2d')!
   c.scale(2, 2)
-  scenery(c)
   const { box, dot, line, text } = brushes(c)
-  // 海边木栈道与两侧观众席。
-  poly(c, '#293e69', 0, 255, 244, 119, 716, 119, 960, 255, 960, 540, 0, 540)
-  for (let i = 0; i < 22; i++) {
-    const y = 125 + 415 * (i / 22) ** 1.52,
-      w = Math.min(960, 494 + 3.6 * (y - 125))
-    const h = 125 + 415 * ((i + 1) / 22) ** 1.52 - y
-    box(480 - w / 2, y, w, h - 1, i % 2 ? '#a36265' : '#b7746c')
-  }
-  for (const flip of [false, true]) {
-    c.save()
-    if (flip) {
-      c.translate(960, 0)
-      c.scale(-1, 1)
-    }
-    poly(c, '#36355a', 0, 235, 213, 136, 212, 251, 0, 456)
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 13; i++) {
-        const x = 12 + i * 16,
-          y = 231 - i * 7 + row * (43 - i * 1.45)
-        const col = ['#fb9965', '#fef1cb', '#7bcceb', '#ee6473', '#4886bb'][(i * 3 + row * 7) % 5]
-        oval(c, x, y + 13, 12, 16, col, 2)
-        dot(x, y, 10, ink)
-        dot(x, y, 8, i % 3 === 0 ? '#fdaf7d' : '#ffd8a2')
-        box(x - 10, y - 7, 20, 6, col, 4)
-        dot(x + 2, y + 2, 1.2, ink)
-        dot(x + 7, y + 2, 1.2, ink)
-      }
-    }
-    poly(c, ink, 0, 347, 205, 212, 205, 275, 0, 485)
-    line(0, 345, 206, 210, 5, '#ffbd6a')
-    for (let i = 0; i < 11; i++)
-      line(i * 19, 370 - i * 14, i * 19 + 6, 365 - i * 14, 6, i % 3 ? '#3c6980' : '#ffe884')
-    for (const x of [39, 152]) {
-      const y = x === 39 ? 161 : 62
-      line(x, y, x, 195 - x * 0.25, 5, ink)
-      box(x - 24, y - 10, 48, 25, ink, 4)
-      for (let k = 0; k < 10; k++)
-        dot(x - 18 + (k % 5) * 9, y - 2 + Math.floor(k / 5) * 9, 3.4, '#fffac7')
-    }
-    c.restore()
-  }
-  const patch = (x: number, z: number, u: number, v: number, color: string) => {
-    const a = project(x, z),
-      b = project(u, z),
-      e = project(u, v),
-      f = project(x, v)
-    poly(c, color, a.x, a.y, b.x, b.y, e.x, e.y, f.x, f.y)
-  }
-  patch(-3.58, -8.4, 3.58, 8.5, '#0d3252')
-  patch(-3.48, -8.25, 3.48, 8.35, '#166182')
-  patch(-3.32, -8.12, 3.32, 8.19, '#18879a')
-  patch(-width, -length, width, length, '#13867b')
-  for (let i = 0; i < 14; i++)
-    patch(
-      -width,
-      ((i - 7) * length) / 7,
-      width,
-      ((i - 6) * length) / 7,
-      i % 2 ? '#27ba92' : '#27b18e',
-    )
+  c.lineCap = 'round'
+  wash(c, 0, 100, ['#253775', '#5763be'])
   c.save()
-  c.beginPath()
-  for (const [x, z] of [
-    [-3.32, -8],
-    [3.32, -8],
-    [3.32, 8],
-    [-3.32, 8],
-  ]) {
-    const a = project(x, z)
-    c.lineTo(a.x, a.y)
-  }
-  c.clip()
-  const light = c.createRadialGradient(550, 150, 20, 520, 150, 490)
-  light.addColorStop(0, '#fff39140')
-  light.addColorStop(0.56, '#12ccb800')
-  light.addColorStop(1, '#061c4788')
-  c.fillStyle = light
-  c.fillRect(0, 0, 960, 540)
-  poly(c, '#15376419', 220, 281, 740, 281, 747, 307, 202, 307)
+  c.translate(0, 99)
+  c.scale(1, 1.15)
+  scenery(c)
   c.restore()
-  const stripe = (x: number, z: number, u: number, v: number) => {
-    const a = project(x, z),
-      b = project(u, v)
-    line(a.x, a.y, b.x, b.y, 2.2, '#faffde')
+  for (let i = 0; i < 36; i++) {
+    const x = (i * 337 + 27) % 960,
+      y = (i * 43 + 13) % 122
+    dot(x, y, i % 3 === 0 ? 1.6 : 0.9, '#fff6cb88')
   }
-  for (const d of [-1, 1]) {
-    stripe(d * width, -length, d * width, length)
-    stripe(-width, d * length, width, d * length)
-    stripe(0, d * 1.98, 0, d * length)
-    stripe(-width, d * 1.98, width, d * 1.98)
-  }
-  // 只有内侧白线是单打有效场区。
-  for (const i of [-1, 1]) {
+  // 场边灯串与海面栈桥。
+  for (let side = 0; side < 2; side++) {
     c.save()
-    c.translate(480 + i * 273, 327)
-    c.rotate(i * 1.18)
-    text('FEATHER    OPEN', 0, 0, 11, '#cdfff58a')
-    c.restore()
-  }
-  for (let i = 0; i < 2; i++) {
-    c.save()
-    if (i) {
+    if (side) {
       c.translate(960, 0)
       c.scale(-1, 1)
     }
-    poly(c, '#15284a', 0, 490, 86, 435, 62, 540, 0, 540)
-    for (let j = 0; j < 7; j++) {
-      c.save()
-      c.translate(-14, 550)
-      c.rotate(-0.22 * j)
-      const w = 95 + ((j * 37) % 75)
-      c.fillStyle = j % 2 ? '#17636a' : '#103e53'
-      c.beginPath()
-      c.moveTo(0, 0)
-      c.quadraticCurveTo(w / 2, -50, w, -14)
-      c.quadraticCurveTo(w / 2, -4, 0, 0)
-      c.fill()
-      c.restore()
+    const sag = (x: number) => 28 + x * 0.64 - x * x * 0.00198
+    for (let j = 0; j < 17; j++) {
+      const x = j * 22,
+        y = sag(x)
+      line(x, y, x + 22, sag(x + 22), 2, '#352952')
+      line(x, y, x, y + 5, 3, ink)
+      dot(x, y + 8, 9, '#ffe48c24')
+      dot(x, y + 8, 4, j % 2 ? '#ffd47a' : '#fffbd2')
     }
+    palm(c, -10, 370, 1.52)
+    palm(c, 60, 367, 0.77)
     c.restore()
+  }
+  box(0, 340, 960, 38, '#26416b')
+  for (let j = 0; j < 44; j++) {
+    const x = j * 23,
+      y = 342 + ((j * 19) % 12)
+    const tee = ['#ffb664', '#7ebdf9', '#ff927e', '#55d5c4', '#fdede1'][j % 5]
+    oval(c, x, y + 13, 13, 15, tee, 2)
+    dot(x, y, 12, ink)
+    dot(x, y, 10, j % 3 ? '#ffcf98' : '#eda985')
+    box(x - 11, y - 9, 22, 6, tee, 3)
+    for (const a of [-4, 4]) dot(x + a, y + 2, 1.55, ink)
+  }
+  wash(c, 310, 57, ['#172b5400', '#172b5477'])
+  box(0, 361, 960, 34, ink)
+  line(0, 362, 960, 362, 3, '#ffce72')
+  for (let i = 0; i < 4; i++) {
+    const x = 120 + i * 240
+    text('F E A T H E R   O P E N', x, 378, 12, '#a1d4ea')
+    for (const d of [-1, 1])
+      for (let n = 0; n < 3; n++) {
+        const u = x + d * (88 + n * 8)
+        line(u, 373, u + d * 4, 381, 3, n === 1 ? '#ffc461' : '#2f9cba')
+      }
+  }
+  wash(c, 394, 80, ['#146783', '#1a98a4', '#25c799', '#119283'])
+  box(0, 398, 960, 3, '#8efee2')
+  for (let i = 0; i < 12; i++) {
+    box(78 + i * 67, 406, 67, 57, i % 2 ? '#ffffff0c' : '#008d8614')
+  }
+  box(0, 405, 960, 3, '#e5ffcf')
+  for (const d of [-1, 1]) {
+    for (const dist of [length, 1.98]) {
+      const x = 480 + d * unit * dist
+      line(x, 406, x, 463, 4, '#effddd')
+    }
+  }
+  box(0, 461, 960, 4, '#e5ffcf')
+  box(0, 474, 960, 4, '#79f7df')
+  wash(c, 478, 62, ['#183d5d', '#0b1e3a'])
+  box(0, 482, 960, 2, '#336280')
+  for (let i = 0; i < 12; i++) {
+    box(i * 81, 486, 2, 54, '#0e2440')
+    dot(i * 81 + 8, 493, 2, '#63829f')
+  }
+  for (const x of [135, 825]) {
+    text('✦    S U N S E T    C L U B    ✦', x, 510, 12, '#77b5c8')
   }
   return sheet
 }
 export function mesh(c: Pen) {
   const { line, box } = brushes(c)
-  const y = project(0, 0, net).y
-  box(219, y, 522, 31, '#12375642')
-  for (let x = 219; x < 742; x += 7) line(x, y, x, y + 31, 0.65, '#071d3c80')
-  for (let i = 0; i < 5; i++) line(219, y + 6 * i + 5, 741, y + 6 * i + 5, 0.8, '#071d3c80')
-  line(219, y, 741, y, 4, '#fff9dc')
-  for (const x of [218, 742]) {
-    oval(c, x, 276, 15, 5, '#092a4d80')
-    box(x - 5, y - 7, 10, 63, ink, 4)
-    box(x - 4, y - 7, 7, 58, '#ffb847', 3)
-    box(x - 5, y - 6, 10, 8, milk, 3)
-    box(x - 9, 267, 18, 10, ink, 3)
-  }
+  const y = floor - net * unit
+  oval(c, 480, floor + 3, 27, 7, '#0b35567a')
+  box(465, y, 30, 60, '#162748bd')
+  for (let x = 465; x <= 495; x += 6) line(x, y, x, y + 60, 1, '#96d1ed')
+  for (let j = 1; j <= 10; j++) line(465, y + j * 6, 495, y + j * 6, 1, '#96d1ed')
+  box(473, y, 14, floor - y, ink, 3)
+  box(476, y, 8, floor - y, '#ff9f39')
+  box(476, y, 3, floor - y, '#ffe284')
+  box(460, y - 4, 40, 9, ink, 4)
+  box(461, y - 2, 38, 5, milk, 2)
+  box(462, floor - 9, 36, 13, ink, 5)
+  box(466, floor - 7, 28, 4, '#5390ad', 2)
 }
 function racket(c: Pen, angle: number) {
   const { line } = brushes(c)
@@ -348,10 +299,10 @@ function racket(c: Pen, angle: number) {
 export function mascot(
   c: Pen,
   i: number,
-  near: boolean,
+  lean: number,
   step: number,
   swing: number,
-  hand: number,
+  gaze: number,
   jump: number,
   contact?: { x: number; y: number },
 ) {
@@ -362,7 +313,7 @@ export function mascot(
   c.save()
   c.lineJoin = 'round'
   c.lineCap = 'round'
-  c.translate(0, -jump * 18)
+
   const kick = step * 7 + jump * 7
   for (const j of [-1, 1]) {
     const x = j * (9 + kick),
@@ -373,28 +324,26 @@ export function mascot(
     line(x - 6, y - 1, x + 5, y - 1, 3, team)
   }
   c.translate(0, -Math.abs(step) * 2)
-  const lean = near ? -0.07 : 0.06
+
   c.rotate(lean)
   oval(c, 0, -28, 17, 17, team, 3)
   box(-16, -23, 32, 9, ink, 4)
-  if (near) {
-    if (fox) {
-      line(-6, -21, -27, -15, 14, ink)
-      line(-27, -15, -32, -22, 14, ink)
-      line(-6, -21, -27, -15, 9, fur)
-      line(-27, -15, -32, -22, 9, milk)
-      line(-18, -21, -16, -16, 4, '#9e4129')
-    } else oval(c, -5, -20, 8, 7, milk, 2)
-  }
-  const dir = (near ? 1 : -1) * hand
+  if (fox) {
+    line(-6, -21, -27, -15, 14, ink)
+    line(-27, -15, -32, -22, 14, ink)
+    line(-6, -21, -27, -15, 9, fur)
+    line(-27, -15, -32, -22, 9, milk)
+    line(-18, -21, -16, -16, 4, '#9e4129')
+  } else oval(c, -17, -20, 8, 7, milk, 2)
+  const dir = contact && contact.x < -12 ? -1 : 1
   const a = 0.43 + Math.sin(swing * Math.PI) * 0.72
   let x = dir * (22 + 12 * Math.sin(swing * Math.PI)),
     y = -30 - 16 * Math.sin(swing * Math.PI)
-  let angle = dir * (a - 0.15 + Math.sin(swing * 2 * Math.PI) * 0.83)
+  let angle = dir * (a + 0.1 + Math.sin(swing * 2 * Math.PI) * 0.82 - jump * 0.42)
   // 挥拍初段将手臂和拍面朝向实际触球点，再自然收拍。
   if (contact && swing < 0.45) {
     const t = (1 - swing / 0.45) ** 2
-    const dy = contact.y + jump * 18 + Math.abs(step) * 2
+    const dy = contact.y + Math.abs(step) * 2
     const u = contact.x * Math.cos(lean) + dy * Math.sin(lean) - dir * 9
     const v = dy * Math.cos(lean) - contact.x * Math.sin(lean) + 34
     const reach = Math.hypot(u, v)
@@ -416,6 +365,7 @@ export function mascot(
   c.restore()
   oval(c, x, y, 6, 6, milk, 2.5)
   c.translate(0, -51)
+  c.rotate(gaze - lean * 0.45)
   for (const j of [-1, 1]) {
     if (fox) {
       oval(c, j * 16, -13, 9, 10, fur, 3)
@@ -430,25 +380,22 @@ export function mascot(
     }
   }
   oval(c, 0, 0, 23, 20, fur, 3)
-  if (!near) {
-    for (const j of [-1, 1]) {
-      if (fox) oval(c, j * 11, 4, 10, 10, milk)
-      dot(j * 10, 4, 4, ink)
-      dot(j * 9, 3, 1.25, 'white')
-      oval(c, j * 16, 9, 3.5, 1.8, '#fa9080')
-      line(j * 6, -2, j * 13, -5, 2.4, ink)
-    }
-    oval(c, 0, 9, 8, 6, milk)
-    oval(c, 0, 7, 3, 2, ink)
-    line(-2, 11, 0, 10, 1.5, ink)
-    line(0, 10, 2, 11, 1.5, ink)
-  } else if (fox) {
-    oval(c, 0, 8, 18, 8, '#da582b')
+  for (const j of [-1, 1]) {
+    const x = 5 + j * 9
+    if (fox) oval(c, x, 4, 9, 10, milk)
+    dot(x + 1, 4, 4, ink)
+    dot(x, 3, 1.25, 'white')
+    oval(c, x + j * 5, 9, 3, 1.8, '#fa9080')
+    line(5 + j * 6, -1, 5 + j * 13, -5, 2.4, ink)
   }
+  oval(c, 6, 9, 8, 6, milk)
+  oval(c, 6, 7, 3, 2, ink)
+  line(4, 11, 6, 10, 1.5, ink)
+  line(6, 10, 8, 11, 1.5, ink)
   box(-24, -13, 48, 10, ink, 4)
   box(-23, -12, 46, 7, team, 3)
   box(-19, -11, 36, 2, '#fff2bb', 1)
-  if (near) poly(c, team, -16, -11, -41, -15 + step * 4, -34, -9, -43, -3, -17, -6)
+  poly(c, team, -16, -11, -41, -15 + step * 4, -34, -9, -43, -3, -17, -6)
   c.restore()
 }
 export function shuttle(c: Pen, x: number, y: number, angle: number, k: number) {

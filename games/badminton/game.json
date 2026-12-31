@@ -1,10 +1,10 @@
 {
   "id": "badminton",
   "name": "飞羽对决",
-  "description": "海滨羽毛球单打。手动跑位，网前轻吊，后撤起跳扣杀！",
-  "version": "1.0.0",
+  "description": "2D 横版羽毛球单打。网前轻吊，后撤起跳，挥拍扣杀！",
+  "version": "2.0.0",
   "category": "sports",
-  "tags": ["羽毛球", "单打", "体育", "双人", "联机", "局域网", "单人练习"],
+  "tags": ["羽毛球", "横版", "单打", "体育", "双人", "联机", "局域网", "单人练习"],
   "engine": "canvas",
   "cover": "cover.webp",
   "entry": "index.html",

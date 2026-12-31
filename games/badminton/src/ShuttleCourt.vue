@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, watch, ref } from 'vue'
 import { useArena } from '@shared/multiplayer/arena'
-import { type State, type Shot, recovery, shots, reachable } from '../shared/rules'
+import { type State, type Shot, recovery, shots, reachable, powerHeight } from '../shared/rules'
 import { draw } from './game'
 const props = defineProps<{
   state: State
@@ -19,26 +19,19 @@ let last = 0,
   timeout = 0,
   ctx: AudioContext | undefined
 const keys = ['KeyJ', 'KeyK', 'KeyL']
-const directions = [
-  'KeyA',
-  'KeyD',
-  'KeyW',
-  'KeyS',
-  'ArrowLeft',
-  'ArrowRight',
-  'ArrowUp',
-  'ArrowDown',
-]
+const directions = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight']
+const jumpKeys = ['KeyW', 'ArrowUp']
 const down = (a: string, b: string) => Number(held.has(a) || held.has(b))
 const receiving = computed(
   () => props.state.phase === 'play' && props.state.flight?.hitter !== index.value,
 )
+const ready = computed(() => reachable(props.state, index.value))
 const serving = computed(() => props.state.phase === 'serve' && props.state.server === index.value)
-function send(shot: Shot | null = null, lunge = false) {
+function send(shot: Shot | null = null, lunge = false, jump = false) {
   if (props.locked) return
   props.act({
     dx: down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft'),
-    dz: down('KeyS', 'ArrowDown') - down('KeyW', 'ArrowUp'),
+    jump,
     shot,
     lunge,
     seq: props.state.seq,
@@ -96,10 +89,11 @@ function key(e: KeyboardEvent) {
     e.target.closest('input,select,textarea,[contenteditable]')
   )
     return
-  if (!keys.includes(k) && !directions.includes(k) && k !== 'Space') return
+  if (!keys.includes(k) && !directions.includes(k) && !jumpKeys.includes(k) && k !== 'Space') return
   e.preventDefault()
   if (e.repeat) return
   if (k === 'Space') send(null, true)
+  else if (jumpKeys.includes(k)) send(null, false, true)
   else if (keys.includes(k)) strike(keys.indexOf(k) as Shot)
   else {
     held.add(k)
@@ -119,7 +113,10 @@ watch(
   () => {
     const s = props.state
     if (s.phase === 'play') {
-      if (s.flight?.shot === 2) play(580, 53, 0.2)
+      if (s.flight?.power) {
+        play(950, 70, 0.24)
+        play(178, 34, 0.33)
+      } else if (s.flight?.shot === 2) play(580, 53, 0.2)
       else play(1050, 150, 0.12)
     } else if (s.phase === 'point') {
       if (props.me === 'local') emit('record', s.record)
@@ -144,15 +141,16 @@ const { canvas } = useArena(
 )
 </script>
 <template>
-  <canvas ref="canvas" aria-label="海滨羽毛球场，自己在近端"></canvas>
+  <canvas ref="canvas" aria-label="横版海滨羽毛球场，自己在左侧"></canvas>
   <div class="court-actions">
-    <span><kbd>WASD</kbd> 移动 &ensp;左右控线</span>
+    <span><kbd>A</kbd> <kbd>D</kbd> 移动</span>
     <button
       v-for="(label, i) in shots"
       :key="label"
       :class="{
         pressed: active === i,
-        live: reachable(state, index) && (i !== 2 || state.ball.h >= 1.95),
+        power: i === 2 && ready && self.h > 0 && state.ball.h >= powerHeight,
+        live: ready && (i !== 2 || state.ball.h >= 2.05),
       }"
       :disabled="locked || (!receiving && (!serving || i === 2))"
       @mousedown.prevent
@@ -161,9 +159,16 @@ const { canvas } = useArena(
       <kbd>{{ ['J', 'K', 'L'][i] }}</kbd>{{ serving ? ['发高球', '发短球', '扣杀'][i] : label }}
     </button>
     <button
+      :disabled="locked || state.phase !== 'play' || !!self.h || !!self.dash"
+      @mousedown.prevent
+      @click="send(null, false, true)"
+    >
+      <kbd>W</kbd>起跳
+    </button>
+    <button
       class="lunge"
       :style="{ '--fill': (1 - self.cool / recovery) * 100 + '%' }"
-      :disabled="locked || state.phase !== 'play' || !!self.cool"
+      :disabled="locked || state.phase !== 'play' || !!self.cool || !!self.h"
       @mousedown.prevent
       @click="send(null, true)"
     >

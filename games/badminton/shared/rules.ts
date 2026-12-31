@@ -3,17 +3,23 @@ import type { Match } from '../../../shared/multiplayer/protocol'
 export const settings = ['抢 7 分', '抢 11 分', '21 分制']
 export const levels = ['入门', '进阶', '高手']
 export const shots = ['高远', '吊球', '扣杀']
-export const width = 2.59,
-  length = 6.7,
+export const length = 6.7,
   net = 1.524,
-  recovery = 2.3
+  recovery = 1.8
 export type Shot = 0 | 1 | 2
 type Seat = { id: string; name: string }
-export type Point = { x: number; z: number }
-export type Ball = Point & { h: number }
-type Rally = { start: Ball; end: Point; duration: number; age: number; shot: Shot; hitter: number }
+export type Ball = { x: number; h: number }
+type Rally = {
+  start: Ball
+  end: number
+  duration: number
+  age: number
+  shot: Shot
+  hitter: number
+  power: boolean
+}
 export type Player = Seat &
-  Point & {
+  Ball & {
     score: number
     smashes: number
     winners: number
@@ -23,8 +29,8 @@ export type Player = Seat &
     dash: number
     cool: number
     swing: number
-    jump: boolean
-    hand: number
+    vy: number
+    stride: number
   }
 export type State = {
   players: Player[]
@@ -43,65 +49,63 @@ export type State = {
 }
 type Control = {
   dx: number
-  dz: number
+  jump: boolean
   shot: Shot | null
   aim: number
   buffer: number
   ttl: number
   lunge: boolean
   vx: number
-  vz: number
 }
 const idle = (): Control => ({
   dx: 0,
-  dz: 0,
+  jump: false,
   shot: null,
   aim: 0,
   buffer: 0,
   ttl: 0,
   lunge: false,
   vx: 0,
-  vz: 0,
 })
 export const side = (i: number) => (i === 0 ? 1 : -1)
 export const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
-const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const hasWon = (score: number, other: number, goal: number) =>
   goal === 21 ? (score >= 21 && score - other >= 2) || score >= 30 : score >= goal
 // 线性阻力下的抛体轨迹。由落点与飞行时间反求初速，单位为米和秒。
-const drag = 1.05,
-  gravity = 11
+const drag = 0.85,
+  gravity = 12.5
 export function position(f: Rally, t = f.age): Ball {
   const a = clamp(t, 0, f.duration)
   const r = Math.expm1(-drag * a) / Math.expm1(-drag * f.duration)
   return {
-    x: f.start.x + (f.end.x - f.start.x) * r,
-    z: f.start.z + (f.end.z - f.start.z) * r,
+    x: f.start.x + (f.end - f.start.x) * r,
     h: f.start.h * (1 - r) + (gravity / drag) * (r * f.duration - a),
   }
 }
 export function crossing(f: Rally) {
-  const ratio = f.start.z / (f.start.z - f.end.z)
+  const ratio = f.start.x / (f.start.x - f.end)
   return -Math.log1p(ratio * Math.expm1(-drag * f.duration)) / drag
 }
-export function reachable(s: State, i: number, b: Ball = s.ball) {
-  const f = s.flight,
-    p = s.players[i]
+// x 为沿地板的横向位置，h 为离地高度。每位玩家都从自己的左半场看球。
+export function reachable(s: State, i: number) {
+  const p = s.players[i],
+    b = s.ball
+  if (!s.flight || s.phase !== 'play' || s.flight.hitter === i || b.x * side(i) >= 0 || p.swing)
+    return false
+  const front = (b.x - p.x) * side(i)
+  const high = b.h - p.h
+  // 肩部为挥拍圆心，身后只能反手，跨步能多救半米。
   return (
-    !!f &&
-    s.phase === 'play' &&
-    f.hitter !== i &&
-    b.z * side(i) > 0 &&
-    b.h >= 0.12 &&
-    b.h <= 2.76 &&
-    distance(p, b) <= (p.dash ? 1.64 : 1.25)
+    high >= 0.08 &&
+    front >= -0.72 &&
+    Math.hypot(front - 0.19, high - 0.92) <= (p.dash ? 1.91 : 1.48)
   )
 }
-export function serveBall(s: State) {
-  const p = s.players[s.server],
-    d = side(s.server)
-  return { x: p.x - 0.54 * d, z: p.z - 0.44 * d, h: 1.08 }
-}
+export const powerHeight = 2.55
+export const serveBall = (s: State) => ({
+  x: s.players[s.server].x + 0.96 * side(s.server),
+  h: 1.04,
+})
 export class Singles implements Match<State> {
   state: State
   private controls = [idle(), idle()]
@@ -122,7 +126,7 @@ export class Singles implements Match<State> {
         id,
         name,
         x: 0,
-        z: 0,
+        h: 0,
         score: 0,
         smashes: 0,
         winners: 0,
@@ -132,8 +136,8 @@ export class Singles implements Match<State> {
         dash: 0,
         cool: 0,
         swing: 0,
-        jump: false,
-        hand: 1,
+        vy: 0,
+        stride: 0,
       })),
       goal: [7, 11, 21][setting],
       server: this.cpu ? 0 : Math.floor(Math.random() * 2),
@@ -141,7 +145,7 @@ export class Singles implements Match<State> {
       wait: 0,
       phase: 'serve',
       flight: null,
-      ball: { x: 0, z: 0, h: 0 },
+      ball: { x: 0, h: 0 },
       reason: '',
       hits: 0,
       record: 0,
@@ -159,13 +163,10 @@ export class Singles implements Match<State> {
     s.reason = ''
     s.seq++
     this.controls = [idle(), idle()]
-    const half = s.players[s.server].score % 2 ? -1 : 1
     s.players.forEach((p, i) => {
-      p.x = half * side(i) * 1.18
-      p.z = side(i) * (i === s.server ? 3.05 : 3.8)
+      p.x = -side(i) * (i === s.server ? 3.9 : 3.65)
       p.running = p.swing = p.cool = p.dash = 0
-      p.jump = false
-      p.hand = 1
+      p.h = p.vy = p.stride = 0
     })
     s.ball = serveBall(s)
   }
@@ -188,10 +189,10 @@ export class Singles implements Match<State> {
     if (this.finished() || !data || typeof data !== 'object' || s.phase === 'point') return
     const i = s.players.findIndex((p) => p.id === id)
     if (i < 0 || (this.cpu && i === 1)) return
-    const { dx, dz, shot, lunge, seq } = data as Control & { seq: number }
+    const { dx, jump, shot, lunge, seq } = data as Control & { seq: number }
     if (
       ![-1, 0, 1].includes(dx) ||
-      ![-1, 0, 1].includes(dz) ||
+      typeof jump !== 'boolean' ||
       typeof lunge !== 'boolean' ||
       (shot !== null && shot !== 0 && shot !== 1 && shot !== 2) ||
       seq !== s.seq
@@ -199,7 +200,7 @@ export class Singles implements Match<State> {
       return
     const c = this.controls[i]
     c.dx = dx * side(i)
-    c.dz = dz * side(i)
+    if (jump && s.phase === 'play') c.jump = true
     c.ttl = 0.25
     if (s.phase === 'play' && lunge) c.lunge = true
     if (
@@ -209,8 +210,8 @@ export class Singles implements Match<State> {
       (s.phase === 'serve' ? s.server === i && shot !== 2 : s.flight?.hitter !== i)
     ) {
       c.shot = shot
-      c.aim = c.dx
-      c.buffer = 0.28
+      c.aim = dx
+      c.buffer = 0.23
     }
   }
   private strike(i: number, shot: Shot, aim: number) {
@@ -221,29 +222,31 @@ export class Singles implements Match<State> {
       b = { ...s.ball }
     const deep = shot === 0,
       smash = shot === 2
-    const depth = serve ? (deep ? 5.95 : 2.65) : deep ? 6.04 : smash ? 4.85 : 1.45
-    const wide = !serve && aim !== 0 && b.h < 0.58
-    const x = serve ? -Math.sign(p.x) * 1.45 : aim * (wide ? 2.78 : 2.02)
+    const power = smash && p.h > 0 && b.h >= powerHeight
+    let depth: number
+    if (serve) depth = deep ? 6.12 : 2.35
+    else if (deep) depth = b.h < 0.52 && aim > 0 ? 6.95 : 5.85 + aim * 0.68
+    else if (smash) depth = (power ? 4.65 : 5.35) + aim * 0.9
+    else depth = 1.5 + aim * 0.52
     const f: Rally = {
       start: b,
-      end: { x, z: -d * depth },
+      end: d * depth,
       age: 0,
       hitter: i,
       shot,
-      duration: deep ? (serve ? 1.87 : 1.73) : smash ? 0.72 : serve ? 1.12 : 1.06,
+      power,
+      duration: deep ? 1.69 - b.h * 0.055 : smash ? (power ? 0.55 : 0.72) : serve ? 1.02 : 0.9,
     }
-    // 高远球和吊球自动抬高过网弧线。低位强杀可能挂网。
+    // 挑球和轻吊要留出过网高度；贴网低球和过低的扣杀有挂网风险。
     if (!smash) {
-      while (f.duration < 2.05 && position(f, crossing(f)).h < net + 0.16) f.duration += 0.04
+      while (f.duration < 1.8 && position(f, crossing(f)).h < net + 0.14) f.duration += 0.035
     }
     s.flight = f
     s.phase = 'play'
     s.seq++
     s.hits++
     s.record = Math.max(s.record, s.hits)
-    p.swing = 0.34
-    p.jump = smash && b.h > 1.85
-    p.hand = (b.x - p.x) * d < 0 ? -1 : 1
+    p.swing = 0.3
     if (smash) p.smashes++
     for (const c of this.controls) {
       c.shot = null
@@ -251,12 +254,13 @@ export class Singles implements Match<State> {
     }
     if (this.cpu && i === 0) {
       const level = this.level
-      this.delay = [0.42, 0.27, 0.14][level] + Math.random() * 0.12
-      this.miss = (Math.random() - 0.5) * [1.7, 0.9, 0.35][level]
-      this.aim = level === 0 ? Math.floor(Math.random() * 3) - 1 : s.players[0].x > 0 ? -1 : 1
+      this.delay = [0.38, 0.23, 0.11][level] + Math.random() * 0.09 + (power ? 0.07 : 0)
+      this.miss = (Math.random() - 0.5) * [1.35, 0.8, 0.28][level]
       const dice = Math.random()
-      const attack = deep ? [0.12, 0.37, 0.52][level] : 0
-      this.plan = dice < attack ? 2 : dice < attack + (1 - attack) * 0.47 ? 1 : 0
+      const attack = deep ? [0.11, 0.29, 0.46][level] : 0
+      const drop = level === 0 ? 0.42 : s.players[0].x < -4 ? 0.8 : 0.28
+      this.plan = dice < attack ? 2 : dice < attack + (1 - attack) * drop ? 1 : 0
+      this.aim = level === 0 ? 0 : this.plan === 1 ? -1 : 1
     }
   }
   private point(i: number, reason: string) {
@@ -278,58 +282,59 @@ export class Singles implements Match<State> {
       p = s.players[1],
       f = s.flight
     c.ttl = 1
-    c.dx = c.dz = 0
+    c.dx = 0
     if (!f) {
-      if (s.server === 1 && s.wait < 3.7) c.shot = Math.random() < 0.65 ? 0 : 1
+      if (s.server === 1 && s.wait < 3.8) c.shot = Math.random() < 0.65 ? 0 : 1
       return
     }
     this.delay -= dt
     if (this.delay > 0) return
-    const target =
-      f.hitter === 1 ? { x: 0, z: -3.55 } : { x: f.end.x + this.miss, z: f.end.z + 0.2 }
-    const dist = distance(target, p)
-    if (dist > 0.12) {
-      c.dx = (target.x - p.x) / dist
-      c.dz = (target.z - p.z) / dist
-    }
-    if (f.hitter === 1) return
-    if (this.level === 2 && dist > 2 && !p.cool && f.duration - f.age < 0.46) c.lunge = true
-    if (
-      !p.swing &&
-      reachable(s, 1) &&
-      f.age > f.duration * [0.78, 0.68, 0.52][this.level] &&
-      s.ball.h > 0.16
-    ) {
-      c.shot = this.plan === 2 && s.ball.h < 2.05 ? 0 : this.plan
+    const remaining = f.duration - f.age
+    const returning = f.hitter === 0
+    if (returning && f.end > length) return
+    const target = returning ? f.end + this.miss + 0.24 : 3.65
+    const dx = target - p.x
+    if (Math.abs(dx) > 0.09) c.dx = Math.sign(dx)
+    if (!returning) return
+    if (this.level === 2 && Math.abs(dx) > 2.5 && !p.cool && remaining < 0.48) c.lunge = true
+    if (this.plan === 2 && remaining < 0.72 && remaining > 0.64 && Math.abs(dx) < 1.6) c.jump = true
+    if (remaining < [0.28, 0.36, 0.45][this.level] && reachable(s, 1)) {
+      c.shot = this.plan === 2 && s.ball.h < 2.16 ? 0 : this.plan
       c.aim = this.aim
     }
   }
+  private fall(p: Player, dt: number) {
+    if (p.h || p.vy) {
+      p.h = Math.max(0, p.h + p.vy * dt - 10 * dt * dt)
+      p.vy = p.h ? p.vy - 20 * dt : 0
+    }
+  }
   private move(i: number, dt: number) {
-    const s = this.state,
-      p = s.players[i],
+    const p = this.state.players[i],
       c = this.controls[i],
       d = side(i)
     p.cool = Math.max(0, p.cool - dt)
     p.dash = Math.max(0, p.dash - dt)
     c.ttl -= dt
-    if (c.ttl <= 0) c.dx = c.dz = 0
-    const mag = Math.hypot(c.dx, c.dz)
-    if (c.lunge && !p.cool) {
-      p.dash = 0.17
-      p.cool = recovery
-      c.vx = mag ? c.dx / mag : 0
-      c.vz = mag ? c.dz / mag : -d
+    if (c.ttl <= 0) c.dx = 0
+    if (!p.h && !p.dash) {
+      if (c.jump) p.vy = 7.6
+      else if (c.lunge && !p.cool) {
+        p.dash = 0.16
+        p.cool = recovery
+        c.vx = c.dx || d
+      }
     }
-    c.lunge = false
-    const speed = this.cpu && i === 1 ? [3.45, 4.55, 5.65][this.level] : 5.95
-    const stride = ((speed * dt) / Math.max(1, mag)) * (p.swing > 0.18 ? 0.45 : 1)
-    const x = clamp(p.x + (p.dash ? c.vx * dt * 11.6 : c.dx * stride), -2.95, 2.95)
-    const z = d * clamp(d * (p.z + (p.dash ? c.vz * dt * 11.6 : c.dz * stride)), 0.34, 6.98)
-    const delta = Math.hypot(x - p.x, z - p.z)
-    p.steps += delta
-    p.running = clamp(p.running + (delta > 0 ? 1 : -1) * dt * 11, 0, 1)
+    c.lunge = c.jump = false
+    this.fall(p, dt)
+    const speed = this.cpu && i === 1 ? [3.15, 4.24, 5.15][this.level] : 6.15
+    const vx = p.dash ? c.vx * 12.2 : c.dx * speed * (p.h ? 0.78 : 1)
+    const x = -d * clamp(-d * (p.x + vx * dt), 0.72, 6.93)
+    const delta = x - p.x
+    p.steps += Math.abs(delta)
+    if (delta) p.stride = Math.sign(delta) * d
+    p.running = clamp(p.running + (delta ? 1 : -1) * dt * 12, 0, 1)
     p.x = x
-    p.z = z
   }
   step(ms: number) {
     const s = this.state
@@ -340,6 +345,7 @@ export class Singles implements Match<State> {
       for (const p of s.players) p.swing = Math.max(0, p.swing - dt)
       if (s.phase === 'point') {
         for (const p of s.players) {
+          this.fall(p, dt)
           p.dash = 0
           p.running = 0
         }
@@ -369,14 +375,13 @@ export class Singles implements Match<State> {
       f.age = Math.min(f.duration, f.age + dt)
       s.ball = position(f)
       if (f.age >= f.duration) {
-        const out = Math.abs(f.end.x) > width || Math.abs(f.end.z) > length
+        const out = Math.abs(f.end) > length
         this.point(out ? i : f.hitter, out ? '出界' : '落地')
       } else if (c.shot !== null) {
         c.buffer -= dt
-        if (!p.swing && reachable(s, i)) this.strike(i, c.shot, c.aim)
+        if (reachable(s, i)) this.strike(i, c.shot, c.aim)
         else if (c.buffer <= 0) {
           p.swing = 0.18
-          p.jump = false
           c.shot = null
         }
       }
