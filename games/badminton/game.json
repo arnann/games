@@ -1,0 +1,16 @@
+{
+  "id": "badminton",
+  "name": "飞羽对决",
+  "description": "海滨羽毛球单打。手动跑位，网前轻吊，后撤起跳扣杀！",
+  "version": "1.0.0",
+  "category": "sports",
+  "tags": ["羽毛球", "单打", "体育", "双人", "联机", "局域网", "单人练习"],
+  "engine": "canvas",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "platforms": ["desktop"],
+  "orientation": "landscape",
+  "players": 2,
+  "status": "released",
+  "createdAt": "2026-12-31"
+}

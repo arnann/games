@@ -15,6 +15,8 @@ import poolRules from '../../games/pool-hall/server/index'
 import gomokuRules from '../../games/gomoku/server/index'
 import snakeRules from '../../games/snack-snake/server/index'
 import tankRules from '../../games/tank-duel/server/index'
+import badmintonRules from '../../games/badminton/server/index'
+import type { State as BadmintonState } from '../../games/badminton/shared/rules'
 import hookRules from '../../games/hook-brawl/server/index'
 import artilleryRules from '../../games/artillery-war/server/index'
 import rules from '../../games/office-battle/server/index'
@@ -35,6 +37,7 @@ async function service<State = Battle>(t: TestContext, grace = 30000) {
       ['second', rules],
       ['tank-duel', tankRules],
       ['hook-brawl', hookRules],
+      ['badminton', badmintonRules],
       ['artillery-war', artilleryRules],
     ]),
     grace,
@@ -228,6 +231,40 @@ for (const [game, count] of [
   })
 }
 
+test('飞羽对决双端选赛制、发球、移动、重连、离场结算与再开', async (t) => {
+  const enter = await service<BadmintonState>(t)
+  const a = await enter('甲', undefined, undefined, 'badminton')
+  const code = a.ticket!.code
+  const b = await enter('乙', code, undefined, 'badminton')
+  assert.ok((await enter('丙', code, undefined, 'badminton')).error)
+  await a.send('settings', 1)
+  await b.send('ready', true)
+  await a.send('start')
+  const { state } = await b.waitFor((r) => r.phase === 'playing')
+  assert.equal(state?.goal, 11)
+  const [server, receiver] = state?.server ? [b, a] : [a, b]
+  const cmd = { dx: 0, dz: 0, lunge: false, shot: 0, seq: state!.seq }
+  await server.send('input', cmd)
+  const play = await receiver.waitFor((r) => r.state?.hits === 1)
+  await receiver.send('input', { ...cmd, seq: play.state!.seq, dz: 1, shot: null })
+  await a.waitFor((r) => !!r.state?.players.some((p) => p.steps > 0))
+  await a.send('pause', true)
+  await b.waitFor((r) => r.paused)
+  b.socket.disconnect()
+  const back = await enter('乙', code, b.ticket!.token, 'badminton')
+  assert.equal((await back.waitFor((r) => r.paused)).state?.hits, 1)
+  await a.send('pause', false)
+  await back.send('leave')
+  const end = await a.waitFor((r) => r.phase === 'finished')
+  assert.equal(end.state?.winner, a.ticket!.id)
+  await a.send('reset')
+  await a.waitFor((r) => r.phase === 'waiting')
+  const again = await enter('乙', code, undefined, 'badminton')
+  await again.send('ready', true)
+  await a.send('start')
+  assert.equal((await again.waitFor((r) => r.phase === 'playing')).state?.hits, 0)
+})
+
 test('聊天按房隔离，重连按席位恢复，重名和刷屏受限，对局可改名', async (t) => {
   const enter = await service(t)
   const host = await enter('甲')
@@ -330,6 +367,7 @@ test('所有允许对局改名的游戏按玩家 ID 更新展示名', () => {
     [snakeRules, 'snakes'],
     [tankRules, 'tanks'],
     [hookRules, 'players'],
+    [badmintonRules, 'players'],
     [artilleryRules, 'pilots'],
     [clash, 'seats'],
   ] as const) {
