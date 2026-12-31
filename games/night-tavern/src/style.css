@@ -32,9 +32,6 @@
 .practice-size select {
   padding: 6px 10px;
 }
-.night-tavern .seats ~ .practice-size {
-  display: none;
-}
 .night-tavern.playing {
   padding: 6px 10px;
   background: #0e0a11;

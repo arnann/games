@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useStage } from '@shared/stage'
+import MatchActions from '@shared/multiplayer/MatchActions.vue'
 import RoomTools from '@shared/multiplayer/RoomTools.vue'
 import { ref, shallowRef, computed, onUnmounted, watch, nextTick } from 'vue'
 import { roomClient } from '@shared/multiplayer/client'
@@ -291,6 +293,17 @@ function saveNickname(value: string) {
   name.value = value
   storage.write('nickname', value)
 }
+useStage(
+  () =>
+    state.value
+      ? state.value.turn === 'over'
+        ? 'finished'
+        : 'playing'
+      : room.value
+        ? 'waiting'
+        : 'home',
+  exit,
+)
 </script>
 
 <template>
@@ -448,10 +461,12 @@ function saveNickname(value: string) {
         <button :aria-expanded="manualOpen" @click="toggleManual">
           {{ manualOpen ? '收起手册' : '操作手册' }}
         </button>
-        <button v-if="(host || !room) && state.turn !== 'over'" @click="pause">
-          {{ paused ? '继续' : '暂停' }}
-        </button>
-        <button @click="exit">退出</button>
+        <MatchActions
+          v-if="!paused && state.turn !== 'over'"
+          :can-pause="!room || host"
+          @pause="pause"
+          @leave="exit"
+        />
       </div>
     </header>
     <div class="clock">
@@ -526,6 +541,7 @@ function saveNickname(value: string) {
       }}</b>
     </footer>
     <div v-if="paused || state.turn === 'over'" class="overlay">
+      <MatchActions tools-only corner />
       <section class="panel results">
         <template v-if="paused">
           <h2>游戏已暂停</h2>

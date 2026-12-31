@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import Icon from '../GameIcon.vue'
+import { computed, nextTick, ref, watch, onUnmounted } from 'vue'
 import type { Room } from './protocol'
 import type { roomClient } from './client'
 const props = defineProps<{
@@ -13,8 +14,8 @@ const dockLeft = ref(!!props.leftInLobby && props.room.phase === 'waiting')
 watch(
   () => props.room.phase,
   (phase) => {
-    if (phase === 'playing') open.value = false
-    if (phase === 'waiting') dockLeft.value = !!props.leftInLobby
+    open.value = false
+    dockLeft.value = phase === 'waiting' && !!props.leftInLobby
   },
 )
 const open = ref(false),
@@ -25,6 +26,22 @@ const draft = ref(''),
   error = ref(''),
   seen = ref(0)
 const log = ref<HTMLElement>()
+const panel = ref<HTMLElement>()
+function outside(e: PointerEvent) {
+  if (!panel.value?.contains(e.target as Node)) open.value = false
+}
+watch(open, async (value) => {
+  if (value) {
+    document.addEventListener('pointerdown', outside)
+    await nextTick()
+    panel.value?.querySelector('input')?.focus({ preventScroll: true })
+  } else {
+    document.removeEventListener('pointerdown', outside)
+    editing.value = false
+    error.value = ''
+  }
+})
+onUnmounted(() => document.removeEventListener('pointerdown', outside))
 const name = computed(() => props.room.players.find((p) => p.id === props.me)?.name)
 const lines = props.client.chat
 const unread = computed(
@@ -71,16 +88,17 @@ function submit(rename: boolean) {
 <template>
   <Teleport to="body">
     <aside
+      ref="panel"
       class="room-tools"
-      :class="{ left: open && dockLeft }"
+      :class="{ left: dockLeft, compact: !open && room.phase !== 'waiting' }"
       @keydown.stop
-      @keydown.esc="open = false"
+      @keydown.esc.prevent="open = false"
     >
       <section v-if="open" aria-label="房间聊天">
         <div class="line">
           <strong>房间聊天 · {{ room.code }}</strong
           ><button @click="dockLeft = !dockLeft">{{ dockLeft ? '移到右侧' : '移到左侧' }}</button
-          ><button aria-label="关闭聊天" @click="open = false">✕</button>
+          ><button aria-label="关闭聊天" @click="open = false"><Icon name="close" /></button>
         </div>
         <form v-if="editing" @submit.prevent="submit(true)">
           <input v-model="nick" aria-label="新昵称" maxlength="12" autocomplete="off" />
@@ -115,7 +133,13 @@ function submit(rename: boolean) {
           <button :disabled="pending || !draft.trim()">发送</button>
         </form>
       </section>
-      <button v-else class="toggle" @click="open = true" title="房间聊天与修改昵称">
+      <button
+        v-else
+        class="toggle"
+        @click="open = true"
+        title="房间聊天与修改昵称"
+        aria-label="房间聊天与修改昵称"
+      >
         <svg
           width="17"
           height="17"
@@ -128,7 +152,7 @@ function submit(rename: boolean) {
             d="M3 2H17Q19 2 19 4V13Q19 15 17 15H9L4 18V15H3Q1 15 1 13V4Q1 2 3 2ZM5 7H15M5 10H12"
           />
         </svg>
-        聊天<span v-if="room.phase === 'waiting'"> / 改名</span><i v-if="unread">{{ unread }}</i>
+        <span v-if="room.phase === 'waiting'">聊天 / 改名</span><i v-if="unread">{{ unread }}</i>
       </button>
     </aside>
   </Teleport>
@@ -154,17 +178,18 @@ function submit(rename: boolean) {
 }
 .room-tools section,
 .room-tools .toggle {
-  background: #132238f7;
-  border: 1px solid #556b87;
+  background: linear-gradient(135deg, #1c314cf7, #0d192df7);
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff38;
   border-radius: 16px;
   box-shadow: 0 6px 24px #0004;
 }
 .room-tools section {
   display: grid;
-  gap: 10px;
-  width: min(320px, calc(100vw - 24px));
+  gap: 12px;
+  width: min(340px, calc(100vw - 24px));
   padding: 14px;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - 80px);
   overflow: auto;
 }
 .room-tools button,
@@ -190,8 +215,29 @@ function submit(rename: boolean) {
   gap: 4px;
   border-radius: 24px;
 }
+.room-tools.compact .toggle {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+.room-tools .line > button[aria-label] {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+}
+.room-tools .line > button[aria-label] svg {
+  width: 16px;
+  height: 16px;
+}
+.room-tools form button:not([type]) {
+  background: #70ebcd;
+  color: #081b31;
+  font-weight: 700;
+}
 .room-tools button:hover:enabled {
-  background: #40628d;
+  filter: brightness(1.2);
 }
 .room-tools button:disabled {
   opacity: 0.65;
@@ -203,6 +249,10 @@ function submit(rename: boolean) {
   cursor: text;
 }
 .room-tools i {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  text-align: center;
   font: bold 12px/20px sans-serif;
   min-width: 20px;
   background: #df455b;

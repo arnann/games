@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useStage } from '@shared/stage'
+import MatchActions from '@shared/multiplayer/MatchActions.vue'
 import RoomTools from '@shared/multiplayer/RoomTools.vue'
 import { ref, shallowRef, computed, onUnmounted, watch } from 'vue'
 import { gameStorage } from '@shared/storage'
@@ -222,6 +224,11 @@ function saveNickname(value: string) {
   name.value = value
   storage.write('name', value)
 }
+useStage(
+  () =>
+    board.value ? (!board.value.left ? 'finished' : 'playing') : room.value ? 'waiting' : 'home',
+  exit,
+)
 </script>
 
 <template>
@@ -338,8 +345,12 @@ function saveNickname(value: string) {
       <b>零食贪吃蛇</b>
       <strong :class="{ urgent: board.left <= 10000 }">{{ clock }}</strong>
       <div>
-        <button v-if="!room || host" @click="pause">{{ paused ? '继续' : '暂停' }}</button>
-        <button @click="exit">退出</button>
+        <MatchActions
+          v-if="!paused && board.left"
+          :can-pause="!room || host"
+          @pause="pause"
+          @leave="exit"
+        />
       </div>
     </header>
     <div class="floor">
@@ -401,6 +412,7 @@ function saveNickname(value: string) {
       >
     </footer>
     <div v-if="paused || !board.left" class="shade">
+      <MatchActions tools-only corner />
       <section class="paper results">
         <template v-if="paused">
           <h2>暂停一下</h2>

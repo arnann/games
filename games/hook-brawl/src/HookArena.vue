@@ -3,9 +3,10 @@ import { computed, watch, ref, onUnmounted } from 'vue'
 import { gameStorage } from '@shared/storage'
 import { useArena } from '@shared/multiplayer/arena'
 import { type State, type Point, castDelay, dashDelay, canCast } from '../shared/rules'
-import { draw, colors } from './game'
+import { draw } from './game'
 import game from '../game.json'
-import { useSound } from './sound'
+import type { Event } from '../shared/rules'
+import Icon from '@shared/GameIcon.vue'
 const props = defineProps<{
   state: State
   me: string
@@ -25,7 +26,8 @@ watch(
     }
   },
 )
-const { mute, toggle, play, stop } = useSound(save)
+const emit = defineEmits<{ sound: [kind: Event['kind']]; silence: [] }>()
+const stop = () => emit('silence')
 const held = new Set<string>()
 let cursor: Point | undefined,
   press = false,
@@ -101,7 +103,7 @@ const { canvas, point } = useArena(
     for (const e of s.effects)
       if (e.id > newest) {
         newest = e.id
-        if (!props.locked && (e.owner === meIndex.value || e.kind === 'sink')) play(e.kind)
+        if (!props.locked && (e.owner === meIndex.value || e.kind === 'sink')) emit('sound', e.kind)
       }
     draw(c, s, meIndex.value, angle, cursor)
   },
@@ -122,20 +124,9 @@ function hookStatus() {
 }
 </script>
 <template>
-  <div class="rank-strip">
-    <div
-      v-for="(p, i) in state.players"
-      :key="p.id"
-      :style="{ '--team': colors[i] }"
-      :class="{ me: p.id === me, gone: p.left }"
-      :title="p.name"
-    >
-      <b>{{ i + 1 }} · {{ p.id === me ? '我' : p.name }}</b>
-      <strong>{{ p.left ? '离席' : p.respawn ? '↺ ' + p.score : p.score }}</strong>
-    </div>
-  </div>
   <canvas
     ref="canvas"
+    :class="{ aiming: !locked && !state.ready && !self.respawn }"
     aria-label="海盗码头战场"
     @pointermove="pointer"
     @pointerdown="pointer"
@@ -145,14 +136,15 @@ function hookStatus() {
     @contextmenu.prevent
   />
   <div class="dock">
-    <span>WASD 移动 · 鼠标瞄准</span>
-    <b :style="{ '--progress': (1 - self.cast / castDelay) * 100 + '%' }"
-      >左键出钩 &ensp;{{ hookStatus() }}</b
-    >
-    <b :style="{ '--progress': (1 - self.boost / dashDelay) * 100 + '%' }"
-      >空格冲刺 &ensp;{{ cooldown(self.boost) }}</b
-    >
-    <span v-if="me === 'local'">练习最高 {{ best }} 分</span>
-    <button @click="toggle">{{ mute ? '音效关' : '音效开' }}</button>
+    <span><kbd>WASD</kbd> 移动 &ensp;鼠标瞄准</span>
+    <div class="ability" :style="{ '--progress': (1 - self.cast / castDelay) * 100 + '%' }">
+      <Icon name="anchor" /><b>出钩</b><kbd>左键</kbd><strong>{{ hookStatus() }}</strong>
+    </div>
+    <div class="ability boost" :style="{ '--progress': (1 - self.boost / dashDelay) * 100 + '%' }">
+      <Icon name="bolt" /><b>冲刺</b><kbd>空格</kbd
+      ><strong>{{ state.ready || self.respawn ? '等待中' : cooldown(self.boost) }}</strong>
+    </div>
+    <span v-if="me === 'local'"><Icon name="trophy" />练习最高 {{ best }} 分</span>
+    <span v-else>右键也可冲刺</span>
   </div>
 </template>

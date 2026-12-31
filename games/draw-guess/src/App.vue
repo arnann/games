@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useStage } from '@shared/stage'
+import MatchActions from '@shared/multiplayer/MatchActions.vue'
 import RoomTools from '@shared/multiplayer/RoomTools.vue'
 import { ref, shallowRef, computed, watch, onUnmounted } from 'vue'
 import { gameStorage } from '@shared/storage'
@@ -213,6 +215,17 @@ function saveNickname(value: string) {
   name.value = value
   prefs.write('name', value)
 }
+useStage(
+  () =>
+    state.value || solo.value
+      ? state.value?.phase === 'end'
+        ? 'finished'
+        : 'playing'
+      : room.value
+        ? 'waiting'
+        : 'home',
+  () => (solo.value ? home() : connection.leave()),
+)
 </script>
 <template>
   <main v-if="!state && !solo" class="lobby">
@@ -354,10 +367,13 @@ function saveNickname(value: string) {
       </div>
       <div class="buttons">
         <strong v-if="state" :class="{ urgent: remaining <= 10 }">{{ remaining }}s</strong>
-        <button v-if="host && state?.phase !== 'end'" @click="pause">
-          {{ room?.paused ? '继续' : '暂停' }}
-        </button>
-        <button @click="solo ? home() : connection.leave()">退出</button>
+        <MatchActions
+          v-if="!room?.paused && state?.phase !== 'end'"
+          :can-pause="host && !solo"
+          :drawing="solo"
+          @pause="pause"
+          @leave="solo ? home() : connection.leave()"
+        />
       </div>
     </header>
     <section class="workspace">
@@ -490,6 +506,7 @@ function saveNickname(value: string) {
       </div>
     </aside>
     <div v-if="room?.paused || state?.phase === 'end'" class="overlay">
+      <MatchActions tools-only corner />
       <section class="paper setup">
         <div class="tape"></div>
         <template v-if="room?.paused">

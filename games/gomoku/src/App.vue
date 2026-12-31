@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useStage } from '@shared/stage'
+import MatchActions from '@shared/multiplayer/MatchActions.vue'
 import RoomTools from '@shared/multiplayer/RoomTools.vue'
 import { computed, ref, shallowRef, watch, onUnmounted } from 'vue'
 import { gameStorage } from '@shared/storage'
@@ -187,6 +189,11 @@ function saveNickname(value: string) {
   name.value = value
   store.write('name', value)
 }
+useStage(
+  () =>
+    state.value ? (state.value.reason ? 'finished' : 'playing') : room.value ? 'waiting' : 'home',
+  leave,
+)
 </script>
 
 <template>
@@ -201,7 +208,7 @@ function saveNickname(value: string) {
         <div class="spread">
           <b>{{ room ? '房间 ' + room.code : '单人练习' }}</b><span
             >已下 {{ state.moves.length }} 手</span
-          >
+          ><MatchActions tools-only />
         </div>
         <h2 aria-live="polite">{{ verdict }}</h2>
         <p v-if="state.reason">

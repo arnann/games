@@ -174,6 +174,17 @@ function vortex(c: Pen, p: Point, r: number, t: number) {
   }
   c.restore()
 }
+// 选图直接复用战场画布，避免预览与地图布局不一致。
+export function preview(map: number) {
+  const thumb = document.createElement('canvas')
+  thumb.width = 240
+  thumb.height = 135
+  const c = thumb.getContext('2d')!
+  c.scale(0.25, 0.25)
+  c.drawImage(pier(map), 0, 0, 960, 540)
+  for (const v of hazards(map, duration - 900)) vortex(c, v, v.radius * 1.75, 900)
+  return thumb.toDataURL()
+}
 function anchor(c: Pen, x: number, y: number, a: number, size = 1) {
   const { line, dot } = brushes(c)
   c.save()
@@ -305,17 +316,13 @@ export function draw(c: Pen, s: State, me: number, angle: number, cursor?: Point
     }
     c.restore()
   }
-  box(333, 3, 294, 35, navy, 12)
   const sec = Math.ceil(s.clock / 1000)
-  text('先得 ' + goal + ' 分', 395, 21, 15, cream)
-  text(
-    Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'),
-    481,
-    21,
-    22,
-    sec < 16 ? '#ff907e' : gold,
-  )
-  text(['双涡码头', '潮汐航道', '风暴之眼'][s.map], 565, 21, 15, cream)
+  const timeColor = sec <= 15 ? '#ff887e' : gold
+  polygon(c, navy, 303, 0, 657, 0, 636, 32, 324, 32)
+  polygon(c, timeColor, 427, 0, 533, 0, 522, 40, 438, 40)
+  text('先得 ' + goal + ' 分', 375, 16, 15, cream)
+  text(Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), 481, 19, 24, navy)
+  text(['双涡码头', '潮汐航道', '风暴之眼'][s.map], 585, 16, 15, cream)
   const note = p.respawn
     ? '落水 · ' + (p.respawn / 1000).toFixed(1) + ' 秒后复活'
     : caught
@@ -326,17 +333,33 @@ export function draw(c: Pen, s: State, me: number, angle: number, cursor?: Point
         ? '复活保护 · 出钩解除'
         : s.hooks.some((h) => h.owner === me && h.target >= 0)
           ? '收绳中 · 走位拖进漩涡'
-          : '命中 +1　拖入漩涡再 +2'
-  box(343, 503, 274, 32, navy, 10)
-  text(note, 480, 520, 15, caught ? '#ff887e' : cream)
+          : t < 6000
+            ? '命中 +1　拖入漩涡再 +2'
+            : ''
+  if (note && !s.ready) {
+    box(343, 503, 274, 32, navy, 10)
+    text(note, 480, 520, 15, caught ? '#ff887e' : cream)
+  }
   if (cursor && !p.respawn && !s.ready) {
     ring(c, cursor.x, cursor.y, 11, 2, navy)
     ring(c, cursor.x, cursor.y, 9, 2, canCast(s, me) ? '#fff' : '#ffa771')
     dot(cursor.x, cursor.y, 2, navy)
   }
   if (s.ready) {
-    box(284, 212, 392, 116, '#0d203cf2', 18)
-    text('准备出钩　' + Math.ceil(s.ready / 1000), 480, 249, 30, gold)
-    text('让漩涡挡在你和对手之间', 480, 294, 18)
+    box(0, 0, 960, 540, '#03183145')
+    dot(480, 241, 47, navy)
+    ring(
+      c,
+      480,
+      241,
+      43,
+      4,
+      gold,
+      -Math.PI / 2,
+      -Math.PI / 2 + (2 * Math.PI * (s.ready % 1000)) / 1000,
+    )
+    text(String(Math.ceil(s.ready / 1000)), 480, 240, 48, gold)
+    box(355, 300, 250, 38, navy, 19)
+    text('让漩涡挡在你和对手之间', 480, 319, 17, cream)
   }
 }

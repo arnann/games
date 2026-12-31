@@ -14,7 +14,7 @@ const size = ref(4)
     :names="['薄荷', '夜行客', '乌龙茶', '柠檬', '星冰']"
     :practice="(name, mode) => practice(name, mode, size)"
   >
-    <template #settings="{ setting, select, disabled }">
+    <template #settings="{ setting, select, disabled, training }">
       <select
         aria-label="酒馆玩法"
         :value="setting"
@@ -30,8 +30,8 @@ const size = ref(4)
             : '转轮判定后，幸存者各重发 5 张。'
         }}淘汰风险不会重置。</small
       >
-      <label class="practice-size"
-        >单人练习
+      <label v-if="training" class="practice-size"
+        >练习人数
         <select v-model="size" aria-label="练习人数">
           <option :value="4">四人桌 · 3 位电脑</option>
           <option :value="3">三人桌 · 2 位电脑</option>

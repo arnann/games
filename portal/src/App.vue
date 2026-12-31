@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import Player from './GamePlayer.vue'
 import { gameStorage } from '@shared/storage'
 
 type Game = {
@@ -15,17 +16,7 @@ type Game = {
 }
 const prefs = gameStorage('_portal')
 const dark = ref(prefs.read('dark', false))
-const frame = ref<HTMLIFrameElement>()
-function syncTheme() {
-  frame.value?.contentWindow?.postMessage(
-    { type: 'games:theme', dark: dark.value },
-    location.origin,
-  )
-}
-watch(dark, (value) => {
-  prefs.write('dark', value)
-  syncTheme()
-})
+watch(dark, (value) => prefs.write('dark', value))
 const favorites = ref(prefs.read<string[]>('favorites', []))
 const recent = ref(prefs.read<string[]>('recent', []))
 const games = ref<Game[]>([])
@@ -36,7 +27,6 @@ const tab = ref<(typeof tabs)[number]>(tabs[0])
 const query = ref('')
 const category = ref('')
 const active = ref<Game>()
-const player = ref<HTMLDialogElement>()
 const dev = import.meta.env.DEV
 const categoryNames: Record<string, string> = {
   casual: '休闲',
@@ -75,7 +65,6 @@ function toggleFavorite(id: string) {
 }
 function play(game: Game) {
   active.value = game
-  player.value?.showModal()
   recent.value = [game.id, ...recent.value.filter((id) => id !== game.id)].slice(0, 30)
   prefs.write('recent', recent.value)
 }
@@ -205,23 +194,14 @@ void loadGames()
         </template>
       </section>
     </main>
-    <dialog ref="player" aria-label="游戏窗口" @close="active = undefined">
-      <template v-if="active">
-        <div class="bar">
-          <strong>{{ active.name }}</strong>
-          <button class="switch" @mousedown.prevent @click="dark = !dark">
-            {{ dark ? '浅色模式' : '深色模式' }}
-          </button>
-          <button @click="player?.close()">返回大厅 ×</button>
-        </div>
-        <iframe
-          ref="frame"
-          @load="syncTheme"
-          :title="active.name"
-          :src="`./games/${active.id}/${active.entry}`"
-          allowfullscreen
-        />
-      </template>
-    </dialog>
+    <Player
+      v-if="active"
+      :game="active"
+      :dark="dark"
+      :favorite="favorites.includes(active.id)"
+      @favorite="toggleFavorite(active.id)"
+      @theme="dark = !dark"
+      @close="active = undefined"
+    />
   </div>
 </template>

@@ -53,14 +53,12 @@ h1,
 nav,
 .filters,
 label,
-button,
-.bar {
+button {
   display: flex;
   align-items: center;
 }
 header,
-.toolbar,
-.bar {
+.toolbar {
   justify-content: space-between;
 }
 header {
@@ -287,42 +285,8 @@ article:hover {
   fill: #f65279;
   stroke: #f65279;
 }
-dialog {
-  width: min(1820px, 96vw);
-  height: 95dvh;
-  max-height: none;
-  max-width: none;
-  padding: 0;
-  background: var(--surface);
-  color: var(--ink);
-  border: none;
-  border-radius: 16px;
-  box-shadow: 0 16px 70px #17163542;
+body:has(.player[open]) {
   overflow: hidden;
-}
-dialog::backdrop {
-  background: #dae1f3bf;
-  backdrop-filter: blur(7px);
-}
-.dark dialog::backdrop {
-  background: #0e0a29ce;
-}
-.switch {
-  margin-left: auto;
-  margin-right: 20px;
-  color: var(--accent);
-}
-.bar {
-  height: 54px;
-  padding: 0 18px;
-}
-iframe {
-  color-scheme: inherit;
-  background: var(--bg);
-  border: 0;
-  width: 100%;
-  height: calc(100% - 54px);
-  display: block;
 }
 @media (max-width: 940px) {
   .filters,
@@ -371,11 +335,6 @@ iframe {
   }
   .filters {
     gap: 8px;
-  }
-  dialog {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
   }
 }
 @media (max-width: 370px) {
